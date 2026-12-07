@@ -40,7 +40,7 @@ erDiagram
 
 ### Universidad
 
-- **Semestre:** `id`, nombre, indicador de semestre actual y fecha de creación. Una persona puede crear y seleccionar varios semestres.
+- **Semestre:** `id`, nombre, indicador de semestre actual y fecha de creación. Una persona puede crear y seleccionar varios semestres; los nombres se validan sin distinguir mayúsculas/minúsculas. Solo se elimina un semestre vacío para evitar perder cursos y sus evaluaciones.
 - **Asignatura/curso:** `id`, `semestreId`, nombre, créditos opcionales, nota de aprobación, nota de eximición, asistencia mínima opcional, porcentaje de asistencia actual opcional ingresado manualmente, precisión decimal, regla de redondeo y fechas de creación/actualización.
 - **Evaluación directa:** `id`, `asignaturaId`, nombre, ponderación, nota vigente opcional y fecha de evaluación opcional. Editar la nota reemplaza su valor; no se guarda historial de intentos. Las evaluaciones pendientes no equivalen a cero ni participan en el promedio.
 - **Examen de aprobación:** un componente separado por asignatura, con ponderación independiente y nota opcional. La nota final es promedio previo × (100% − ponderación del examen) + nota del examen × ponderación del examen.

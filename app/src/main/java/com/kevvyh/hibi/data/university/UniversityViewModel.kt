@@ -29,6 +29,10 @@ class UniversityViewModel(private val repository: UniversityRepository) : ViewMo
         viewModelScope.launch { repository.setCurrentSemester(semesterId) }
     }
 
+    fun deleteSemester(semesterId: String, nextSemesterId: String?, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(repository.deleteSemesterIfEmpty(semesterId, nextSemesterId)) }
+    }
+
     fun saveSubject(subject: SubjectEntity) {
         viewModelScope.launch { repository.saveSubject(subject) }
     }

@@ -23,6 +23,12 @@ interface UniversityDao {
     @Query("UPDATE semesters SET isCurrent = 1 WHERE id = :semesterId")
     suspend fun setCurrentSemester(semesterId: String)
 
+    @Query("SELECT COUNT(*) FROM subjects WHERE semesterId = :semesterId")
+    suspend fun countCoursesForSemester(semesterId: String): Int
+
+    @Query("DELETE FROM semesters WHERE id = :semesterId")
+    suspend fun deleteSemester(semesterId: String)
+
     @Query("SELECT * FROM subjects ORDER BY semesterLabel DESC, name COLLATE NOCASE ASC")
     fun observeSubjects(): Flow<List<SubjectEntity>>
 

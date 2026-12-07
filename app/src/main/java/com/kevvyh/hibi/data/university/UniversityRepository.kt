@@ -1,8 +1,10 @@
 package com.kevvyh.hibi.data.university
 
+import androidx.room.withTransaction
+import com.kevvyh.hibi.data.HibiDatabase
 import kotlinx.coroutines.flow.Flow
 
-class UniversityRepository(private val dao: UniversityDao) {
+class UniversityRepository(private val dao: UniversityDao, private val database: HibiDatabase) {
     fun observeSubjects(): Flow<List<SubjectEntity>> = dao.observeSubjects()
     fun observeSemesters(): Flow<List<SemesterEntity>> = dao.observeSemesters()
     fun observeCurrentSemester(): Flow<SemesterEntity?> = dao.observeCurrentSemester()
@@ -21,6 +23,16 @@ class UniversityRepository(private val dao: UniversityDao) {
     suspend fun setCurrentSemester(semesterId: String) {
         dao.clearCurrentSemester()
         dao.setCurrentSemester(semesterId)
+    }
+
+    suspend fun deleteSemesterIfEmpty(semesterId: String, nextSemesterId: String?): Boolean = database.withTransaction {
+        if (dao.countCoursesForSemester(semesterId) != 0) return@withTransaction false
+        else {
+            dao.deleteSemester(semesterId)
+            dao.clearCurrentSemester()
+            if (nextSemesterId != null) dao.setCurrentSemester(nextSemesterId)
+            true
+        }
     }
 
     suspend fun saveSubject(subject: SubjectEntity) = dao.upsertSubject(subject)

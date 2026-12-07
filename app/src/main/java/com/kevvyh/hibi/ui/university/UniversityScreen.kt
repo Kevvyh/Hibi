@@ -10,10 +10,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.School
@@ -57,8 +60,8 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
     val allComponents by viewModel.allComponents.collectAsState()
     var semesterId by rememberSaveable { mutableStateOf<String?>(null) }
     var route by remember { mutableStateOf<UniversityRoute>(UniversityRoute.Overview) }
-    var semesterMenu by remember { mutableStateOf(false) }
     var showSemesterEditor by remember { mutableStateOf(false) }
+    var showDeleteSemester by remember { mutableStateOf(false) }
     var showCourseEditor by remember { mutableStateOf(false) }
     var editingSubject by remember { mutableStateOf<SubjectEntity?>(null) }
     var gridMode by rememberSaveable { mutableStateOf(true) }
@@ -79,9 +82,10 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
     ) { target ->
         when (target) {
             UniversityRoute.Overview -> SemesterOverview(
-                semester = selectedSemester, semesters = semesters, courses = semesterCourses, components = semesterComponents,
+                semester = selectedSemester, semesters = semesters, selectedSemesterId = semesterId, courses = semesterCourses, components = semesterComponents,
                 semesterAverage = semesterAverage, lastUpdateMillis = lastUpdateMillis, gridMode = gridMode,
-                onGridModeChange = { gridMode = it }, onSemesterMenu = { semesterMenu = true }, onAddSemester = { showSemesterEditor = true },
+                onGridModeChange = { gridMode = it }, onSelectSemester = { semesterId = it; viewModel.selectSemester(it) },
+                onAddSemester = { showSemesterEditor = true }, onDeleteSemester = { showDeleteSemester = true },
                 onAddCourse = { editingSubject = null; showCourseEditor = true }, onOpenCourse = { route = UniversityRoute.Course(it) },
                 onQuickCalculator = { route = UniversityRoute.QuickCalculator }, modifier = Modifier.fillMaxSize().padding(contentPadding)
             )
@@ -99,20 +103,36 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
         }
     }
 
-    DropdownMenu(expanded = semesterMenu, onDismissRequest = { semesterMenu = false }) {
-        semesters.forEach { s ->
-            DropdownMenuItem(text = { Text(if (s.id == semesterId) "✓  ${s.name}" else s.name) }, onClick = {
-                semesterId = s.id; viewModel.selectSemester(s.id); semesterMenu = false
-            })
-        }
-    }
     if (showSemesterEditor) SemesterEditorDialog(
+        semesters = semesters,
         onDismiss = { showSemesterEditor = false },
         onSave = { name ->
             val s = SemesterEntity(UUID.randomUUID().toString(), name, true, System.currentTimeMillis())
             viewModel.saveSemester(s, true); semesterId = s.id; showSemesterEditor = false
         }
     )
+    if (showDeleteSemester && selectedSemester != null) {
+        val semesterToDelete = selectedSemester
+        val nextSemester = semesters.firstOrNull { it.id != semesterToDelete.id }
+        AlertDialog(
+            onDismissRequest = { showDeleteSemester = false },
+            title = { Text(if (semesterCourses.isEmpty()) "Eliminar semestre" else "No se puede eliminar todavía") },
+            text = {
+                Text(if (semesterCourses.isEmpty()) "¿Eliminar «${semesterToDelete.name}»? Esta acción no se puede deshacer."
+                else "«${semesterToDelete.name}» todavía tiene ${semesterCourses.size} cursos. Para proteger tus notas, primero elimina o cambia de semestre esos cursos.")
+            },
+            confirmButton = {
+                if (semesterCourses.isEmpty()) TextButton(onClick = {
+                    viewModel.deleteSemester(semesterToDelete.id, nextSemester?.id) { deleted ->
+                        if (deleted) semesterId = nextSemester?.id
+                    }
+                    showDeleteSemester = false
+                }) { Text("Eliminar") }
+                else TextButton(onClick = { showDeleteSemester = false }) { Text("Entendido") }
+            },
+            dismissButton = { if (semesterCourses.isEmpty()) TextButton(onClick = { showDeleteSemester = false }) { Text("Cancelar") } }
+        )
+    }
     if (showCourseEditor && selectedSemester != null) CourseEditorDialog(
         current = editingSubject, semester = selectedSemester,
         onDismiss = { showCourseEditor = false },
@@ -122,18 +142,37 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
 
 @Composable
 private fun SemesterOverview(
-    semester: SemesterEntity?, semesters: List<SemesterEntity>, courses: List<SubjectEntity>,
+    semester: SemesterEntity?, semesters: List<SemesterEntity>, selectedSemesterId: String?, courses: List<SubjectEntity>,
     components: List<AssessmentComponent>, semesterAverage: Double?, lastUpdateMillis: Long?,
-    gridMode: Boolean, onGridModeChange: (Boolean) -> Unit, onSemesterMenu: () -> Unit,
+    gridMode: Boolean, onGridModeChange: (Boolean) -> Unit, onSelectSemester: (String) -> Unit,
+    onDeleteSemester: () -> Unit,
     onAddSemester: () -> Unit, onAddCourse: () -> Unit, onOpenCourse: (SubjectEntity) -> Unit,
     onQuickCalculator: () -> Unit, modifier: Modifier
 ) {
+    val semesterListState = rememberLazyListState()
+    LaunchedEffect(selectedSemesterId, semesters) {
+        val selectedIndex = semesters.indexOfFirst { it.id == selectedSemesterId }
+        if (selectedIndex >= 0) semesterListState.animateScrollToItem(selectedIndex)
+    }
     Column(modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Text("Universidad", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onSemesterMenu, enabled = semesters.isNotEmpty()) { Text(semester?.name ?: "Elige un semestre", style = MaterialTheme.typography.titleMedium) }
+            LazyRow(
+                state = semesterListState, modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(semesters, key = { it.id }) { item ->
+                    FilterChip(
+                        selected = item.id == selectedSemesterId,
+                        onClick = { onSelectSemester(item.id) },
+                        label = { Text(item.name, maxLines = 1) }
+                    )
+                }
+            }
             IconButton(onClick = onAddSemester) { Icon(Icons.Outlined.Add, contentDescription = "Crear semestre") }
-            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onDeleteSemester, enabled = semester != null) {
+                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar semestre")
+            }
             IconButton(onClick = { onGridModeChange(!gridMode) }) {
                 Icon(if (gridMode) Icons.Outlined.List else Icons.Outlined.GridView, contentDescription = if (gridMode) "Ver en lista" else "Ver en cuadrícula")
             }
@@ -198,11 +237,21 @@ private fun EmptyUniversityCard(title: String, detail: String) {
 }
 
 @Composable
-private fun SemesterEditorDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun SemesterEditorDialog(semesters: List<SemesterEntity>, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
+    val duplicateName = name.isNotBlank() && semesters.any { it.name.trim().equals(name.trim(), ignoreCase = true) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Nuevo semestre") },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("Nombre (ej. 1er semestre 2027)") }, singleLine = true) },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text("Crear semestre") } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Nombre (ej. 1er semestre 2027)") },
+                    isError = duplicateName, singleLine = true
+                )
+                if (duplicateName) Text("Ya existe un semestre con ese nombre.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank() && !duplicateName, onClick = { onSave(name.trim()) }) { Text("Crear semestre") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 

@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         val database = HibiDatabase.getInstance(applicationContext)
         universityViewModel = ViewModelProvider(
             this,
-            UniversityViewModel.Factory(UniversityRepository(database.universityDao()))
+            UniversityViewModel.Factory(UniversityRepository(database.universityDao(), database))
         )[UniversityViewModel::class.java]
         organizationViewModel = ViewModelProvider(
             this,
