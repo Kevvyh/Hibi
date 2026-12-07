@@ -20,16 +20,16 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 ### Universidad
 
 - Crear y editar semestres y asignaturas.
-- Cada asignatura debe guardar obligatoriamente sus condiciones propias: nota mínima de aprobación, nota de eximición, ponderaciones de evaluaciones y, si aplica, asistencia mínima.
-- Registrar evaluaciones con nombre, fecha, ponderación y una o más calificaciones.
+- Cada asignatura debe guardar obligatoriamente sus condiciones propias: nota mínima de aprobación, nota de eximición, ponderaciones de evaluaciones y, si aplica, asistencia mínima y el porcentaje actual ingresado manualmente.
+- Registrar evaluaciones directas y grupos de evaluaciones. Un grupo (por ejemplo, controles) puede reunir varias notas y ponderar como una sola parte de la asignatura; también se permiten evaluaciones directas. Una evaluación puede guardar varios intentos de nota; el último cuenta por defecto, el usuario puede seleccionar cuál cuenta y puede corregir o borrar un intento ingresado por error.
 - Admitir notas entre 1,0 y 7,0, con precisión decimal configurable en la entrada.
-- Calcular promedio ponderado actual y estimar la nota necesaria en evaluaciones pendientes para alcanzar un objetivo indicado (por ejemplo, aprobación o eximición).
+- Configurar por asignatura la precisión decimal y la regla de redondeo. Calcular el promedio ponderado a través de evaluaciones directas y grupos, y estimar las notas necesarias para un objetivo indicado (por ejemplo, aprobación o eximición).
 - Mostrar evaluaciones próximas y permitir configurar recordatorios.
 
 ### Finanzas
 
 - Registrar ingresos y gastos realizados, además de gastos planificados.
-- Permitir categorías personalizadas e historial consultable.
+- Permitir crear y administrar la cantidad de billeteras o cuentas que cada usuario necesite, además de categorías personalizadas e historial consultable. Los traspasos entre billeteras no cuentan como ingreso ni gasto.
 - Definir presupuestos por categoría y período.
 - Crear objetivos de ahorro o compra que permanezcan activos durante meses hasta completarse o cancelarse.
 - Mostrar resúmenes y gráficos de ingresos y gastos.
@@ -38,7 +38,7 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 
 ### Organización
 
-- Crear tareas y eventos con fecha, prioridad, estado y recordatorios opcionales.
+- Crear tareas y eventos con fecha, prioridad, estado y recordatorios opcionales. Permitir repeticiones semanales que continúan hasta que la persona las cambie o desactive.
 - Marcar actividades como completadas y mantener tareas vencidas visibles.
 - Reunir en vistas de calendario y próximas actividades las fechas de tareas, eventos, evaluaciones y entrenamientos, conservando su módulo de origen.
 
@@ -53,7 +53,7 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 
 - Mostrar resumen del día, próximas actividades y datos útiles de los otros módulos (evaluaciones, pendientes, situación financiera, entrenamientos y objetivos).
 - Ofrecer avisos diarios a las 12:00, 16:00 y 22:00 para preguntar qué hizo la persona durante el período correspondiente.
-- Permitir responder rápidamente y consultar el historial diario. Los horarios y avisos podrán activarse o desactivarse.
+- Cada aviso comienza con una respuesta Sí/No. Si responde Sí, la aplicación abre el breve flujo para registrar o justificar el gasto o actividad correspondiente y lo guarda en su módulo, vinculado al registro diario para no duplicarlo. Si responde No, conserva esa respuesta. Los horarios y avisos podrán activarse o desactivarse.
 - El panel calculará sus datos desde los módulos; no mantendrá copias duplicadas de ellos.
 
 ## 4. Requisitos de calidad
@@ -70,15 +70,16 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 
 1. Toda asignatura necesita sus propios parámetros de aprobación/eximición y su esquema de ponderaciones.
 2. Una nota debe estar entre 1,0 y 7,0.
-3. Las ponderaciones de una asignatura no pueden exceder 100%; el cálculo debe indicar si aún hay porcentaje sin asignar.
+3. El redondeo y la precisión de notas se configuran por asignatura. Las ponderaciones entre componentes hermanos deben sumar como máximo 100%; dentro de un grupo se distribuye el peso del grupo entre sus componentes. El cálculo indica si aún hay porcentaje sin asignar.
 4. Una calificación pendiente no equivale a cero.
 5. La calculadora debe indicar si el objetivo es alcanzable con el porcentaje pendiente y bajo el máximo de nota 7,0.
-6. La asistencia mínima es opcional por asignatura; si no existe, no interviene en el resultado de aprobación.
+6. La asistencia mínima y el porcentaje actual son opcionales por asignatura y se ingresan manualmente; no se registra asistencia clase por clase. Si no hay umbral configurado, la asistencia no interviene en el resultado de aprobación.
 7. Un gasto planificado no altera el saldo realizado hasta confirmarse.
 8. Completar o cancelar un objetivo no elimina sus registros históricos.
 9. Las tareas vencidas siguen consultables hasta que se completen o archiven explícitamente.
 10. Completar una sesión de entrenamiento genera un registro histórico que no desaparece al editar la rutina.
-11. Los recordatorios y registros diarios no deben crear entradas duplicadas al editar una respuesta.
+11. Los recordatorios y registros diarios no deben crear entradas duplicadas al editar una respuesta. La respuesta Sí debe enlazar al movimiento o actividad ya guardado en su módulo.
+12. Las repeticiones semanales siguen activas hasta que el usuario las cambie o desactive; editar una rutina no altera las sesiones ya completadas.
 
 ## 6. Fuera del alcance de la primera versión
 
@@ -97,10 +98,15 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 - El panel resume información guardada en los módulos y permite hacer un registro diario por período.
 - Los datos se conservan localmente tras cerrar la aplicación; las funciones centrales no dependen de Internet.
 
-## 8. Decisiones pendientes antes de fijar todos los cálculos
+## 8. Decisiones cerradas y aspectos configurables
 
-- Regla exacta de redondeo de promedios y nota final, que puede variar por institución.
-- Si una evaluación puede tener múltiples componentes o ponderaciones agrupadas (por ejemplo, controles que forman una categoría).
-- Si las notas podrán guardarse con uno o dos decimales y cómo se redondeará la nota necesaria sugerida.
-- Si el saldo financiero inicial será una sola billetera o varias cuentas/billeteras.
-- Formato y ubicación elegidos para respaldo y restauración.
+- El redondeo y la precisión decimal se configuran por asignatura, para ajustarse a las condiciones de cada curso.
+- El esquema académico es mixto: una asignatura puede combinar evaluaciones directas y grupos ponderados (por ejemplo, varios controles dentro de un grupo). Una evaluación admite varios intentos: cuenta el último por defecto, el usuario puede elegir otro como vigente y editar o borrar intentos erróneos.
+- Cada usuario puede crear tantas billeteras o cuentas como necesite.
+- La asistencia, cuando se use, se registra como porcentaje manual por asignatura; no se marca cada clase.
+- El registro diario comienza con una respuesta Sí/No. Un Sí abre un paso breve para registrar o justificar el gasto o actividad correspondiente en su módulo; un No conserva la respuesta.
+- Tareas, eventos y rutinas podrán repetirse semanalmente sin fecha de término hasta que la persona cambie o desactive la repetición.
+- Falta definir el formato y la ubicación del respaldo/restauración antes de la versión estable.
+
+
+

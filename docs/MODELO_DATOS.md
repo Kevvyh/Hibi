@@ -18,21 +18,24 @@
 erDiagram
     SEMESTRE ||--o{ ASIGNATURA : contiene
     ASIGNATURA ||--|| CONDICIONES_ASIGNATURA : configura
-    ASIGNATURA ||--o{ EVALUACION : incluye
-    EVALUACION ||--o{ CALIFICACION : recibe
+    ASIGNATURA ||--o{ COMPONENTE_EVALUACION : incluye
+    COMPONENTE_EVALUACION ||--o{ COMPONENTE_EVALUACION : agrupa
+    COMPONENTE_EVALUACION ||--o{ CALIFICACION : recibe
+    BILLETERA ||--o{ MOVIMIENTO_FINANCIERO : registra
+    BILLETERA ||--o{ TRASPASO : origen
+    BILLETERA ||--o{ TRASPASO : destino
     CATEGORIA ||--o{ MOVIMIENTO_FINANCIERO : clasifica
-    PRESUPUESTO }o--|| CATEGORIA : limita
+    CATEGORIA ||--o{ PRESUPUESTO : limita
     OBJETIVO_FINANCIERO ||--o{ APORTE_OBJETIVO : registra
     RUTINA ||--o{ EJERCICIO_RUTINA : define
     EJERCICIO ||--o{ EJERCICIO_RUTINA : usa
     RUTINA ||--o{ SESION_ENTRENAMIENTO : programa
     SESION_ENTRENAMIENTO ||--o{ RESULTADO_EJERCICIO : registra
     EJERCICIO ||--o{ RESULTADO_EJERCICIO : mide
-    TAREA ||--o{ RECORDATORIO : avisa
-    EVENTO ||--o{ RECORDATORIO : avisa
-    EVALUACION ||--o{ RECORDATORIO : avisa
-    SESION_ENTRENAMIENTO ||--o{ RECORDATORIO : avisa
     PERIODO_DIARIO ||--o{ REGISTRO_DIARIO : agrupa
+    REGISTRO_DIARIO o|--o{ MOVIMIENTO_FINANCIERO : vincula
+    REGISTRO_DIARIO o|--o{ TAREA : vincula
+    REGISTRO_DIARIO o|--o{ SESION_ENTRENAMIENTO : vincula
 ```
 
 ## 3. Entidades propuestas
@@ -41,34 +44,37 @@ erDiagram
 
 - **Semestre:** `id`, nombre, fechaInicio, fechaFin, estado.
 - **Asignatura:** `id`, `semestreId`, nombre, código opcional, docente opcional, color opcional, estado.
-- **CondicionesAsignatura:** `id`, `asignaturaId` único y obligatorio, notaAprobacion, notaEximicion, asistenciaMinima opcional, reglaRedondeo (pendiente de definición).
-- **Evaluacion:** `id`, `asignaturaId`, nombre, fecha opcional, ponderacion, estado (pendiente/completada).
-- **Calificacion:** `id`, `evaluacionId`, nombreComponente opcional, nota, fechaRegistro. Permite más de una calificación por evaluación si la asignatura combina componentes; confirmar si se requiere en V0.1.
+- **CondicionesAsignatura:** `id`, `asignaturaId` único y obligatorio, notaAprobacion, notaEximicion, asistenciaMinima opcional, porcentajeAsistenciaActual opcional (ingresado manualmente), precisiónDecimal y reglaRedondeo configurables por asignatura.
+- **ComponenteEvaluacion:** `id`, `asignaturaId`, `parentId` opcional, tipo (directa/grupo), nombre, pesoRelativo, fecha opcional, estado.
+- **Calificacion:** `id`, `componenteEvaluacionId`, nota, fechaRegistro, comentario opcional, seleccionadaVigente opcional. Cada evaluación puede tener varios intentos. Por defecto cuenta el intento más reciente; el usuario puede elegir otro intento como vigente. Cada intento se puede editar o borrar si se ingresó incorrectamente.
 
-La ponderación se asigna a la evaluación o componente según la decisión pendiente. La suma aplicable no puede superar 100%. Las evaluaciones sin calificación siguen siendo pendientes, no notas cero.
+Los componentes forman un árbol. Un componente de tipo grupo puede contener evaluaciones y otros grupos; su peso expresa cuánto aporta al padre. Una evaluación directa es una hoja calificable. Así se combinan notas directas con categorías como “controles”, cuyos componentes se promedian dentro del peso del grupo. Los pesos de componentes hermanos no pueden superar 100%. Una hoja pendiente no equivale a nota cero. El promedio usa la nota seleccionada de cada hoja; si no hay selección manual, usa la más reciente. El usuario puede editar o borrar intentos erróneos. El redondeo y la precisión se leen desde la configuración de la asignatura. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
 
 ### Finanzas
 
+- **Billetera:** `id`, nombre, tipo opcional, moneda, archivada. Cada usuario puede crear la cantidad que necesite; no hay un máximo fijo.
 - **Categoria:** `id`, nombre, tipo (ingreso/gasto/ambos), archivada.
-- **MovimientoFinanciero:** `id`, tipo (ingreso/gasto), estado (planificado/realizado/cancelado), importe, `categoriaId`, fechaPlanificada, fechaReal, descripción, nota opcional.
-- **Presupuesto:** `id`, `categoriaId`, inicioPeriodo, finPeriodo, limite.
+- **MovimientoFinanciero:** `id`, tipo (ingreso/gasto), estado (planificado/realizado/cancelado), importe, `billeteraId`, `categoriaId`, fechaPlanificada, fechaReal, descripción, nota opcional.
+- **Traspaso:** `id`, `billeteraOrigenId`, `billeteraDestinoId`, importe, fecha, nota opcional. No cuenta como ingreso ni gasto consolidado.
+- **Presupuesto:** `id`, `categoriaId`, inicioPeriodo, finPeriodo, limite, `billeteraId` opcional (nulo significa todas las billeteras).
 - **ObjetivoFinanciero:** `id`, nombre, importeObjetivo, fechaCreacion, fechaObjetivo opcional, estado (activo/completado/cancelado), descripción opcional.
-- **AporteObjetivo:** `id`, `objetivoId`, importe, fecha, movimientoId opcional. Si se vincula a un movimiento, ese vínculo representa una transferencia/asignación y no un gasto de consumo.
+- **AporteObjetivo:** `id`, `objetivoId`, importe, fecha, `traspasoId` opcional, nota opcional. Puede vincularse a una transferencia/asignación y no representa automáticamente un gasto de consumo.
 
-Decisión de alcance sugerida: el primer modelo puede partir con una sola billetera lógica. Añadir múltiples cuentas requeriría entidad `Cuenta` y reglas de transferencia explícitas.
+El gasto planificado no modifica el saldo real hasta confirmarse. Los traspasos entre billeteras no aumentan ingresos ni gastos.
 
-### Organización y notificaciones
+### Organización
 
-- **Tarea:** `id`, título, descripción opcional, fechaVencimiento opcional, prioridad, estado, fechaCreación, fechaCompletada opcional.
-- **Evento:** `id`, título, descripción opcional, inicio, fin opcional, ubicación opcional, reglaRecurrencia opcional.
-- **Recordatorio:** `id`, tipoOrigen, idOrigen, fechaHora, habilitado, estado. Como la fuente puede pertenecer a varios módulos, su integridad se valida en la capa de dominio; alternativa más estricta: tablas de recordatorio separadas por tipo de origen.
+- **Tarea:** `id`, título, descripción opcional, fechaVencimiento opcional, prioridad, estado, fechaCreación, fechaCompletada opcional, `serieRecurrenteId` opcional.
+- **Evento:** `id`, título, descripción opcional, inicio, fin opcional, ubicación opcional, `serieRecurrenteId` opcional.
+- **SerieRecurrente:** `id`, tipoOrigen, inicio, frecuencia semanal, díasSemana, fechaFin opcional, activa, versión. Sin fechaFin sigue hasta que la persona la edite o desactive. Los cambios crean una versión nueva con fecha de vigencia, sin alterar el historial anterior.
+- **Recordatorio:** `id`, tipoOrigen, idOrigen, fechaHora, habilitado, estado. La referencia de origen se valida en la capa de dominio.
 - **PreferenciaRecordatorio:** `id`, tipo (registro diario/evaluación/actividad), horaLocal, habilitada, díasSemana opcional.
 
-Las evaluaciones conservan su fecha en `Evaluacion`; las sesiones en `SesionEntrenamiento`; el calendario consulta esas fechas y no crea una segunda copia de cada elemento.
+Las evaluaciones conservan su fecha en su componente y las sesiones en su entidad; el calendario consulta esas fechas sin crear copias.
 
 ### Progreso físico
 
-- **Rutina:** `id`, nombre, descripción opcional, activa.
+- **Rutina:** `id`, nombre, descripción opcional, activa, `serieRecurrenteId` opcional.
 - **Ejercicio:** `id`, nombre, grupoMuscular opcional, descripción opcional.
 - **EjercicioRutina:** `id`, `rutinaId`, `ejercicioId`, orden, seriesObjetivo opcional, repeticionesObjetivo opcional, descansoSegundos opcional.
 - **SesionEntrenamiento:** `id`, `rutinaId` opcional, fechaHoraProgramada, fechaHoraInicio opcional, fechaHoraFin opcional, estado (programada/completada/omitida), nota opcional.
@@ -77,9 +83,13 @@ Las evaluaciones conservan su fecha en `Evaluacion`; las sesiones en `SesionEntr
 
 ### Registro diario y panel
 
-- **PeriodoDiario:** `id`, tipo (mediodía/tarde/cierre), horaPreferida. Las horas iniciales serán 12:00, 16:00 y 22:00.
-- **RegistroDiario:** `id`, fechaLocal, `periodoId`, respuesta, fechaRegistro, único por combinación de fecha y período.
+- **PeriodoDiario:** `id`, tipo (mediodía/tarde/cierre), horaPreferida. Los horarios iniciales son 12:00, 16:00 y 22:00.
+- **RegistroDiario:** `id`, fechaLocal, `periodoId`, respuesta (sí/no), detalle opcional, fechaRegistro, referencia al registro creado opcional. Solo una fila por fecha y período. Si responde Sí, el flujo breve registra el detalle en el módulo correspondiente y guarda el vínculo; si responde No, conserva esa respuesta.
 - **Panel:** no requiere tabla propia. Sus tarjetas se derivan de asignaturas, movimientos, objetivos, tareas, eventos, sesiones y registros diarios.
+
+### Calendario y series recurrentes
+
+Las tareas, eventos y rutinas admiten una serie semanal activa sin fecha final. Al cambiarla se registra una nueva versión efectiva desde una fecha; las sesiones y ocurrencias pasadas y completadas permanecen intactas. El usuario puede pausar o desactivar la serie.
 
 ## 4. Restricciones e índices
 
@@ -94,17 +104,23 @@ Las evaluaciones conservan su fecha en `Evaluacion`; las sesiones en `SesionEntr
 ## 5. Relaciones principales en texto
 
 - Un semestre contiene muchas asignaturas; cada asignatura tiene exactamente una configuración académica y puede tener muchas evaluaciones.
-- Una evaluación puede tener cero o varias calificaciones; las pendientes no equivalen a cero.
-- Un movimiento pertenece a una categoría; un presupuesto se define por categoría y período.
+- Una asignatura puede mezclar evaluaciones directas y grupos de componentes; los pesos se calculan entre hermanos y se propagan por el árbol. Las pendientes no equivalen a cero.
+- Un movimiento pertenece a una billetera y categoría; se permiten múltiples billeteras. Los traspasos entre ellas no alteran el total de ingresos/gastos. Un presupuesto se define por categoría, período y billetera opcional.
 - Un objetivo tiene muchos aportes; cada aporte puede vincularse a un movimiento para conservar trazabilidad sin duplicar gasto.
-- Una rutina organiza ejercicios; sus sesiones y resultados mantienen el historial aun si la rutina cambia.
+- Una rutina organiza ejercicios y puede tener una serie semanal indefinida. Cambiar la programación crea una versión con nueva fecha de vigencia y conserva sesiones completadas y ocurrencias anteriores.
 - Las fechas académicas y físicas son la fuente que usa el calendario y el panel.
 
-## 6. Pendientes de validar
+## 6. Decisiones cerradas y pendientes
 
-1. Redondeo académico y cálculo de aprobación cuando existe asistencia mínima.
-2. Evaluaciones con componentes internos y su relación con la ponderación global.
-3. Una o varias billeteras/cuentas financieras.
-4. Reglas de recurrencia para eventos y sesiones.
-5. Estrategia de borrado: archivo lógico y exportación/restauración.
-6. Si el registro diario será texto libre breve o tendrá campos rápidos por módulo además de texto.
+1. **Cerrado:** redondeo y precisión configurables por asignatura.
+2. **Cerrado:** modelo mixto de evaluaciones directas y grupos ponderados jerárquicamente.
+3. **Cerrado:** el usuario puede crear tantas billeteras/cuentas como necesite; los traspasos se modelan por separado.
+4. **Cerrado:** registro diario Sí/No; un Sí abre el registro breve en el módulo que corresponda y enlaza ese registro.
+5. **Cerrado:** repetición semanal sin fecha de término hasta que el usuario la edite o desactive; se conserva el historial anterior.
+6. **Cerrado:** cada evaluación conserva los intentos; el más reciente cuenta por defecto, el usuario puede elegir cuál queda vigente y editar o borrar un intento equivocado.
+7. **Pendiente:** estrategia de archivo lógico y formato/ubicación de exportación y restauración.
+8. **Cerrado:** la asistencia se ingresa como porcentaje actual manual por asignatura; no se registran clases individuales.
+
+
+
+
