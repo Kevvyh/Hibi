@@ -47,9 +47,14 @@ interface FinanceDao {
     @Query("SELECT * FROM savings_goals ORDER BY createdAtMillis DESC")
     fun observeGoals(): Flow<List<SavingsGoalEntity>>
     @Upsert suspend fun saveGoal(goal: SavingsGoalEntity)
+    @Delete suspend fun deleteGoal(goal: SavingsGoalEntity)
     @Query("SELECT * FROM goal_contributions ORDER BY dateEpochDay DESC")
     fun observeGoalContributions(): Flow<List<GoalContributionEntity>>
     @Upsert suspend fun saveGoalContribution(contribution: GoalContributionEntity)
+    @Query("DELETE FROM goal_contributions WHERE goalId = :goalId")
+    suspend fun deleteGoalContributions(goalId: String)
     @Query("SELECT COALESCE(SUM(amountMinor), 0) FROM goal_contributions WHERE goalId = :goalId")
     suspend fun totalContributions(goalId: String): Long
+    @Query("DELETE FROM finance_categories WHERE id = :categoryId")
+    suspend fun deleteCategory(categoryId: String)
 }

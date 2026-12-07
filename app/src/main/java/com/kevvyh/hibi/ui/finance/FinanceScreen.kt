@@ -60,6 +60,7 @@ fun FinanceScreen(viewModel: FinanceViewModel, contentPadding: PaddingValues) {
     var showHistory by remember { mutableStateOf(false) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var contributionGoal by remember { mutableStateOf<SavingsGoalEntity?>(null) }
+    var deleteGoalTarget by remember { mutableStateOf<SavingsGoalEntity?>(null) }
     val goalContributions by viewModel.goalContributions.collectAsState()
     val walletMovements = movements.filter { selectedWalletId == null || it.walletId == selectedWalletId }
     val actualMovements = walletMovements.filter { it.state == COMPLETED }
@@ -140,7 +141,7 @@ fun FinanceScreen(viewModel: FinanceViewModel, contentPadding: PaddingValues) {
         else Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(bottom = 16.dp)) {
             goals.forEach { goal ->
                 val saved = goalContributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }.coerceAtLeast(0L)
-                ObjectiveCard(goal, saved) { contributionGoal = goal }
+                ObjectiveCard(goal, saved, onClick = { contributionGoal = goal }, onDelete = { deleteGoalTarget = goal })
             }
         }
     }
@@ -153,11 +154,18 @@ fun FinanceScreen(viewModel: FinanceViewModel, contentPadding: PaddingValues) {
         viewModel.saveTransfer(it)
         showTransferEditor = false
     }
-    if (showGoalEditor) NewObjectiveDialog({ showGoalEditor = false }) { name, target ->
+    if (showGoalEditor) NewObjectiveDialog(goals, { showGoalEditor = false }) { name, target ->
         val categoryId = UUID.randomUUID().toString()
         viewModel.saveCategory(FinanceCategoryEntity(categoryId, name, "OBJECTIVE", System.currentTimeMillis()))
         viewModel.saveGoal(SavingsGoalEntity(UUID.randomUUID().toString(), name, target, null, "ACTIVE", System.currentTimeMillis(), categoryId))
         showGoalEditor = false
+    }
+    deleteGoalTarget?.let { goal ->
+        val saved = goalContributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }.coerceAtLeast(0L)
+        DeleteObjectiveDialog(goal, saved, wallets, onDismiss = { deleteGoalTarget = null }) { refundWalletId ->
+            viewModel.deleteGoal(goal, refundWalletId)
+            deleteGoalTarget = null
+        }
     }
     contributionGoal?.let { goal ->
         val saved = goalContributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }.coerceAtLeast(0L)
@@ -228,34 +236,64 @@ private fun MovementHistoryScreen(viewModel: FinanceViewModel, contentPadding: P
 }
 
 @Composable
-private fun ObjectiveCard(goal: SavingsGoalEntity, saved: Long, onClick: () -> Unit) {
+private fun ObjectiveCard(goal: SavingsGoalEntity, saved: Long, onClick: () -> Unit, onDelete: () -> Unit) {
     val progress = (saved.toFloat() / goal.targetAmountMinor.toFloat()).coerceIn(0f, 1f)
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(goal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (goal.state == "COMPLETED") Text("Completado", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(goal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (goal.state == "COMPLETED") Text("Completado", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                }
+                Text("${formatCLP(saved)} ahorrados · meta ${formatCLP(goal.targetAmountMinor)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                Text("${(progress * 100).toInt()}% · Toca para aportar o retirar dinero", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("${formatCLP(saved)} ahorrados · meta ${formatCLP(goal.targetAmountMinor)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            Text("${(progress * 100).toInt()}% · Toca para aportar o retirar dinero", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "Eliminar objetivo", tint = MaterialTheme.colorScheme.error) }
         }
     }
 }
 
 @Composable
-private fun NewObjectiveDialog(onDismiss: () -> Unit, onSave: (String, Long) -> Unit) {
+private fun NewObjectiveDialog(goals: List<SavingsGoalEntity>, onDismiss: () -> Unit, onSave: (String, Long) -> Unit) {
     var name by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
     val amount = target.filter(Char::isDigit).toLongOrNull()
+    val duplicate = name.isNotBlank() && goals.any { it.name.trim().equals(name.trim(), ignoreCase = true) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Nuevo objetivo") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text("Nombre del objetivo") }, singleLine = true)
+            OutlinedTextField(name, { name = it }, label = { Text("Nombre del objetivo") }, isError = duplicate, singleLine = true)
+            if (duplicate) Text("Ya existe un objetivo con ese nombre.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(target, { target = it.filter(Char::isDigit) }, label = { Text("Monto final en pesos") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
             Text("El dinero se agrega después desde una de tus cuentas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }, confirmButton = { TextButton(enabled = name.isNotBlank() && amount != null && amount > 0, onClick = { onSave(name.trim(), amount!!) }) { Text("Crear objetivo") } },
+    }, confirmButton = { TextButton(enabled = name.isNotBlank() && !duplicate && amount != null && amount > 0, onClick = { onSave(name.trim(), amount!!) }) { Text("Crear objetivo") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+}
+
+@Composable
+private fun DeleteObjectiveDialog(goal: SavingsGoalEntity, saved: Long, wallets: List<WalletEntity>, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
+    var walletId by remember(goal.id) { mutableStateOf(wallets.firstOrNull()?.id.orEmpty()) }
+    var walletMenu by remember { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Eliminar objetivo") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(if (saved > 0L) "¿Eliminar «${goal.name}»? Sus ${formatCLP(saved)} ahorrados se devolverán a la cuenta que elijas." else "¿Eliminar «${goal.name}»? Esta acción no se puede deshacer.")
+            if (saved > 0L) {
+                Box {
+                    OutlinedButton(onClick = { walletMenu = true }, enabled = wallets.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                        Text("Devolver a: ${wallets.firstOrNull { it.id == walletId }?.name ?: "Crea una cuenta primero"}")
+                    }
+                    DropdownMenu(walletMenu, { walletMenu = false }) {
+                        wallets.forEach { wallet -> DropdownMenuItem(text = { Text(wallet.name) }, onClick = { walletId = wallet.id; walletMenu = false }) }
+                    }
+                }
+            }
+        }
+    }, confirmButton = {
+        TextButton(enabled = saved <= 0L || walletId.isNotBlank(), onClick = { onConfirm(walletId.takeIf { saved > 0L }) }) {
+            Text(if (saved > 0L) "Devolver y eliminar" else "Eliminar objetivo")
+        }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
 @Composable

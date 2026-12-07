@@ -3,6 +3,7 @@ package com.kevvyh.hibi.data.finance
 import androidx.room.withTransaction
 import com.kevvyh.hibi.data.HibiDatabase
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 import java.util.UUID
 
 class FinanceRepository(private val dao: FinanceDao, private val database: HibiDatabase) {
@@ -29,6 +30,23 @@ class FinanceRepository(private val dao: FinanceDao, private val database: HibiD
     suspend fun saveBudget(budget: FinanceBudgetEntity) = dao.saveBudget(budget)
     suspend fun deleteBudget(budget: FinanceBudgetEntity) = dao.deleteBudget(budget)
     suspend fun saveGoal(goal: SavingsGoalEntity) = dao.saveGoal(goal)
+    suspend fun deleteGoal(goal: SavingsGoalEntity, refundWalletId: String?) {
+        database.withTransaction {
+            val saved = dao.totalContributions(goal.id).coerceAtLeast(0L)
+            if (saved > 0L) {
+                val walletId = refundWalletId ?: return@withTransaction
+                dao.saveMovement(FinancialMovementEntity(
+                    id = UUID.randomUUID().toString(), kind = "INCOME", state = "COMPLETED",
+                    amountMinor = saved, walletId = walletId, categoryId = null,
+                    description = "Reembolso al eliminar: ${goal.name}",
+                    dateEpochDay = LocalDate.now().toEpochDay(), note = "", createdAtMillis = System.currentTimeMillis()
+                ))
+            }
+            dao.deleteGoalContributions(goal.id)
+            dao.deleteGoal(goal)
+            goal.categoryId?.let { dao.deleteCategory(it) }
+        }
+    }
     suspend fun saveGoalContribution(contribution: GoalContributionEntity, goal: SavingsGoalEntity) {
         val walletId = contribution.walletId ?: return
         database.withTransaction {

@@ -26,6 +26,7 @@ class FinanceViewModel(private val repository: FinanceRepository) : ViewModel() 
     fun saveBudget(budget: FinanceBudgetEntity) = viewModelScope.launch { repository.saveBudget(budget) }
     fun deleteBudget(budget: FinanceBudgetEntity) = viewModelScope.launch { repository.deleteBudget(budget) }
     fun saveGoal(goal: SavingsGoalEntity) = viewModelScope.launch { repository.saveGoal(goal) }
+    fun deleteGoal(goal: SavingsGoalEntity, refundWalletId: String?) = viewModelScope.launch { repository.deleteGoal(goal, refundWalletId) }
     fun saveGoalContribution(contribution: GoalContributionEntity, goal: SavingsGoalEntity) = viewModelScope.launch { repository.saveGoalContribution(contribution, goal) }
     fun saveTransfer(transfer: FinancialTransferEntity) = viewModelScope.launch { repository.saveTransfer(transfer) }
     fun deleteTransfer(transfer: FinancialTransferEntity) = viewModelScope.launch { repository.deleteTransfer(transfer) }
