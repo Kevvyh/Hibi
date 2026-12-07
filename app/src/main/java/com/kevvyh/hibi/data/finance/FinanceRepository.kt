@@ -32,14 +32,19 @@ class FinanceRepository(private val dao: FinanceDao, private val database: HibiD
     suspend fun saveGoalContribution(contribution: GoalContributionEntity, goal: SavingsGoalEntity) {
         val walletId = contribution.walletId ?: return
         database.withTransaction {
+            val savedBefore = dao.totalContributions(goal.id).coerceAtLeast(0L)
+            val isWithdrawal = contribution.amountMinor < 0L
+            val amount = kotlin.math.abs(contribution.amountMinor)
+            if (amount == 0L || (isWithdrawal && amount > savedBefore)) return@withTransaction
             dao.saveGoalContribution(contribution)
             dao.saveMovement(FinancialMovementEntity(
-                id = UUID.randomUUID().toString(), kind = "EXPENSE", state = "COMPLETED",
-                amountMinor = contribution.amountMinor, walletId = walletId, categoryId = goal.categoryId,
-                description = "Aporte: ${goal.name}", dateEpochDay = contribution.dateEpochDay,
+                id = UUID.randomUUID().toString(), kind = if (isWithdrawal) "INCOME" else "EXPENSE", state = "COMPLETED",
+                amountMinor = amount, walletId = walletId, categoryId = goal.categoryId,
+                description = "${if (isWithdrawal) "Retiro" else "Aporte"}: ${goal.name}", dateEpochDay = contribution.dateEpochDay,
                 note = "", createdAtMillis = System.currentTimeMillis()
             ))
-            if (dao.totalContributions(goal.id) >= goal.targetAmountMinor) dao.saveGoal(goal.copy(state = "COMPLETED"))
+            val savedAfter = dao.totalContributions(goal.id).coerceAtLeast(0L)
+            dao.saveGoal(goal.copy(state = if (savedAfter >= goal.targetAmountMinor) "COMPLETED" else "ACTIVE"))
         }
     }
     suspend fun saveTransfer(transfer: FinancialTransferEntity) = dao.saveTransfer(transfer)

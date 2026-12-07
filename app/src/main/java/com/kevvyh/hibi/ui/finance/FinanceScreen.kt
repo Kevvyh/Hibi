@@ -3,6 +3,8 @@ package com.kevvyh.hibi.ui.finance
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -83,7 +85,7 @@ fun FinanceScreen(viewModel: FinanceViewModel, contentPadding: PaddingValues) {
     }
 
     Column(
-        Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 20.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -135,10 +137,10 @@ fun FinanceScreen(viewModel: FinanceViewModel, contentPadding: PaddingValues) {
             IconButton(onClick = { showGoalEditor = true }) { Icon(Icons.Outlined.Add, "Crear objetivo") }
         }
         if (goals.isEmpty()) Text("Crea un objetivo de ahorro. Cada aporte se transfiere desde una cuenta.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-            items(goals, key = { it.id }) { goal ->
-                val saved = goalContributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }
-                ObjectiveCard(goal, saved) { if (goal.state == "ACTIVE") contributionGoal = goal }
+        else Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(bottom = 16.dp)) {
+            goals.forEach { goal ->
+                val saved = goalContributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }.coerceAtLeast(0L)
+                ObjectiveCard(goal, saved) { contributionGoal = goal }
             }
         }
     }
@@ -157,8 +159,11 @@ fun FinanceScreen(viewModel: FinanceViewModel, contentPadding: PaddingValues) {
         viewModel.saveGoal(SavingsGoalEntity(UUID.randomUUID().toString(), name, target, null, "ACTIVE", System.currentTimeMillis(), categoryId))
         showGoalEditor = false
     }
-    contributionGoal?.let { goal -> ObjectiveContributionDialog(wallets, movements, transfers, { contributionGoal = null }) { amount, walletId ->
-        viewModel.saveGoalContribution(GoalContributionEntity(UUID.randomUUID().toString(), goal.id, amount, LocalDate.now().toEpochDay(), walletId = walletId), goal)
+    contributionGoal?.let { goal ->
+        val saved = goalContributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }.coerceAtLeast(0L)
+        ObjectiveContributionDialog(wallets, movements, transfers, saved, { contributionGoal = null }) { amount, walletId, isWithdrawal ->
+        val signedAmount = if (isWithdrawal) -amount else amount
+        viewModel.saveGoalContribution(GoalContributionEntity(UUID.randomUUID().toString(), goal.id, signedAmount, LocalDate.now().toEpochDay(), note = if (isWithdrawal) "Retiro" else "Aporte", walletId = walletId), goal)
         contributionGoal = null
     } }
 }
@@ -233,7 +238,7 @@ private fun ObjectiveCard(goal: SavingsGoalEntity, saved: Long, onClick: () -> U
             }
             Text("${formatCLP(saved)} ahorrados · meta ${formatCLP(goal.targetAmountMinor)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            Text("${(progress * 100).toInt()}% · Toca para aportar desde una cuenta", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${(progress * 100).toInt()}% · Toca para aportar o retirar dinero", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -254,24 +259,30 @@ private fun NewObjectiveDialog(onDismiss: () -> Unit, onSave: (String, Long) -> 
 }
 
 @Composable
-private fun ObjectiveContributionDialog(wallets: List<WalletEntity>, movements: List<FinancialMovementEntity>, transfers: List<FinancialTransferEntity>, onDismiss: () -> Unit, onSave: (Long, String) -> Unit) {
+private fun ObjectiveContributionDialog(wallets: List<WalletEntity>, movements: List<FinancialMovementEntity>, transfers: List<FinancialTransferEntity>, saved: Long, onDismiss: () -> Unit, onSave: (Long, String, Boolean) -> Unit) {
+    var isWithdrawal by remember { mutableStateOf(false) }
     var amountText by remember { mutableStateOf("") }
     var walletId by remember { mutableStateOf(wallets.firstOrNull()?.id.orEmpty()) }
     var walletMenu by remember { mutableStateOf(false) }
     val amount = amountText.filter(Char::isDigit).toLongOrNull()
     val walletBalance = currentWalletBalance(walletId, movements, transfers)
-    val overspend = amount != null && amount > walletBalance
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Aportar al objetivo") }, text = {
+    val invalidAmount = amount != null && if (isWithdrawal) amount > saved else amount > walletBalance
+    val actionLabel = if (isWithdrawal) "Retirar del objetivo" else "Agregar al objetivo"
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Gestionar objetivo") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!isWithdrawal, { isWithdrawal = false }, label = { Text("Aportar") })
+                FilterChip(isWithdrawal, { isWithdrawal = true }, label = { Text("Retirar") })
+            }
             Box {
-                OutlinedButton(onClick = { walletMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Desde: ${wallets.firstOrNull { it.id == walletId }?.name ?: "Elige cuenta"}") }
+                OutlinedButton(onClick = { walletMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("${if (isWithdrawal) "Hacia" else "Desde"}: ${wallets.firstOrNull { it.id == walletId }?.name ?: "Elige cuenta"}") }
                 DropdownMenu(walletMenu, { walletMenu = false }) { wallets.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { walletId = item.id; walletMenu = false }) } }
             }
-            Text("Disponible: ${formatCLP(walletBalance)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(amountText, { amountText = it.filter(Char::isDigit) }, label = { Text("Monto a transferir") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-            if (overspend) Text("El aporte supera el saldo disponible de esta cuenta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(if (isWithdrawal) "Disponible en este objetivo: ${formatCLP(saved)}" else "Disponible en esta cuenta: ${formatCLP(walletBalance)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(amountText, { amountText = it.filter(Char::isDigit) }, label = { Text("Monto en pesos") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            if (invalidAmount) Text(if (isWithdrawal) "El retiro supera lo ahorrado en este objetivo." else "El aporte supera el saldo disponible de esta cuenta.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
-    }, confirmButton = { TextButton(enabled = amount != null && amount > 0 && !overspend && walletId.isNotBlank(), onClick = { onSave(amount!!, walletId) }) { Text("Transferir al objetivo") } },
+    }, confirmButton = { TextButton(enabled = amount != null && amount > 0 && !invalidAmount && walletId.isNotBlank(), onClick = { onSave(amount!!, walletId, isWithdrawal) }) { Text(actionLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
