@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.kevvyh.hibi.data.HibiDatabase
 import com.kevvyh.hibi.data.organization.OrganizationRepository
+import com.kevvyh.hibi.data.organization.OrganizationReminderScheduler
 import com.kevvyh.hibi.data.organization.OrganizationViewModel
 import com.kevvyh.hibi.data.university.UniversityRepository
 import com.kevvyh.hibi.data.university.UniversityViewModel
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
         )[UniversityViewModel::class.java]
         organizationViewModel = ViewModelProvider(
             this,
-            OrganizationViewModel.Factory(OrganizationRepository(database.organizationDao()))
+            OrganizationViewModel.Factory(OrganizationRepository(database.organizationDao(), database), OrganizationReminderScheduler(applicationContext))
         )[OrganizationViewModel::class.java]
         financeViewModel = ViewModelProvider(
             this,

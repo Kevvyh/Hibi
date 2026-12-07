@@ -63,11 +63,11 @@ Los movimientos planificados no modifican el saldo real hasta confirmarse. Los p
 
 ### Organización
 
-- **Tarea:** `id`, título, descripción opcional, fechaVencimiento, prioridad, repetición semanal opcional, fechaCreación.
+- **Tarea:** `id`, título, descripción opcional, fechaVencimiento, horaVencimiento opcional, prioridad, repetición semanal opcional, archivada, fechaCreación.
 - **OcurrenciaTarea:** `tareaId`, fechaVencimiento, completada. Se conserva cada fecha completada aunque la tarea se repita.
-- **Evento:** `id`, título, descripción opcional, inicio, ubicación opcional, repetición semanal opcional.
+- **Evento:** `id`, título, descripción opcional, inicio, término opcional, ubicación opcional, repetición semanal opcional.
 - **SerieRecurrente:** `id`, tipoOrigen, inicio, frecuencia semanal, díasSemana, fechaFin opcional, activa, versión. Sin fechaFin sigue hasta que la persona la edite o desactive. Los cambios crean una versión nueva con fecha de vigencia, sin alterar el historial anterior.
-- **Recordatorio:** `id`, tipoOrigen, idOrigen, fechaHora, habilitado, estado. La referencia de origen se valida en la capa de dominio.
+- **Recordatorio:** `id`, tipoOrigen, idOrigen, fechaHora, desplazamiento respecto al inicio de la actividad. La referencia de origen se valida en la capa de dominio; al editar o quitar una actividad, sus avisos se actualizan o cancelan.
 - **PreferenciaRecordatorio:** `id`, tipo (registro diario/evaluación/actividad), horaLocal, habilitada, díasSemana opcional.
 
 Las evaluaciones conservan su fecha en su componente y las sesiones en su entidad; el calendario consulta esas fechas sin crear copias.

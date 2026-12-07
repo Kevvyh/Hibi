@@ -13,7 +13,9 @@ data class TaskEntity(
     val dueDateEpochDay: Long,
     val priority: Int,
     val repeatWeekly: Boolean,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val dueTimeMinutes: Int? = null,
+    val archived: Boolean = false
 )
 
 @Entity(
@@ -36,5 +38,18 @@ data class EventEntity(
     val location: String,
     val startsAtMillis: Long,
     val repeatWeekly: Boolean,
+    val createdAtMillis: Long,
+    val endsAtMillis: Long? = null
+)
+
+@Entity(tableName = "organization_reminders", indices = [Index(value = ["targetType", "targetId"]), Index("triggerAtMillis")])
+data class ReminderEntity(
+    @PrimaryKey val id: String,
+    /** TASK or EVENT. */
+    val targetType: String,
+    val targetId: String,
+    val triggerAtMillis: Long,
+    /** Minutes before the linked activity; can be negative for a reminder after it. */
+    val offsetMinutes: Long,
     val createdAtMillis: Long
 )

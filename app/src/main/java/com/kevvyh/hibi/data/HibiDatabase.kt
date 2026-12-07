@@ -15,6 +15,7 @@ import com.kevvyh.hibi.data.organization.EventEntity
 import com.kevvyh.hibi.data.organization.OrganizationDao
 import com.kevvyh.hibi.data.organization.TaskEntity
 import com.kevvyh.hibi.data.organization.TaskOccurrenceEntity
+import com.kevvyh.hibi.data.organization.ReminderEntity
 import com.kevvyh.hibi.data.finance.FinanceCategoryEntity
 import com.kevvyh.hibi.data.finance.FinanceDao
 import com.kevvyh.hibi.data.finance.FinancialMovementEntity
@@ -32,8 +33,8 @@ import com.kevvyh.hibi.data.physical.WorkoutRoutineEntity
 import com.kevvyh.hibi.data.physical.WorkoutSessionEntity
 
 @Database(
-    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class, PhysicalProfileEntity::class],
-    version = 13,
+    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, ReminderEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class, PhysicalProfileEntity::class],
+    version = 14,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
@@ -52,8 +53,19 @@ abstract class HibiDatabase : RoomDatabase() {
                     context.applicationContext,
                     HibiDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build().also { instance = it }
             }
+
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `dueTimeMinutes` INTEGER")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `events` ADD COLUMN `endsAtMillis` INTEGER")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `organization_reminders` (`id` TEXT NOT NULL, `targetType` TEXT NOT NULL, `targetId` TEXT NOT NULL, `triggerAtMillis` INTEGER NOT NULL, `offsetMinutes` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_organization_reminders_targetType_targetId` ON `organization_reminders` (`targetType`, `targetId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_organization_reminders_triggerAtMillis` ON `organization_reminders` (`triggerAtMillis`)")
+            }
+        }
 
         private val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
