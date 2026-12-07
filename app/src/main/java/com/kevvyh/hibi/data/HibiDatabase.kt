@@ -15,15 +15,24 @@ import com.kevvyh.hibi.data.organization.EventEntity
 import com.kevvyh.hibi.data.organization.OrganizationDao
 import com.kevvyh.hibi.data.organization.TaskEntity
 import com.kevvyh.hibi.data.organization.TaskOccurrenceEntity
+import com.kevvyh.hibi.data.finance.FinanceCategoryEntity
+import com.kevvyh.hibi.data.finance.FinanceDao
+import com.kevvyh.hibi.data.finance.FinancialMovementEntity
+import com.kevvyh.hibi.data.finance.FinancialTransferEntity
+import com.kevvyh.hibi.data.finance.FinanceBudgetEntity
+import com.kevvyh.hibi.data.finance.SavingsGoalEntity
+import com.kevvyh.hibi.data.finance.GoalContributionEntity
+import com.kevvyh.hibi.data.finance.WalletEntity
 
 @Database(
-    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class],
-    version = 7,
+    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class],
+    version = 9,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
     abstract fun universityDao(): UniversityDao
     abstract fun organizationDao(): OrganizationDao
+    abstract fun financeDao(): FinanceDao
 
     companion object {
         @Volatile
@@ -35,8 +44,37 @@ abstract class HibiDatabase : RoomDatabase() {
                     context.applicationContext,
                     HibiDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
             }
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `financial_transfers` (`id` TEXT NOT NULL, `sourceWalletId` TEXT NOT NULL, `destinationWalletId` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `dateEpochDay` INTEGER NOT NULL, `note` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_financial_transfers_sourceWalletId` ON `financial_transfers` (`sourceWalletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_financial_transfers_destinationWalletId` ON `financial_transfers` (`destinationWalletId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `finance_budgets` (`id` TEXT NOT NULL, `categoryName` TEXT NOT NULL, `limitAmountMinor` INTEGER NOT NULL, `monthEpochDay` INTEGER NOT NULL, `walletId` TEXT, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_finance_budgets_monthEpochDay` ON `finance_budgets` (`monthEpochDay`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_finance_budgets_walletId` ON `finance_budgets` (`walletId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `savings_goals` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `targetAmountMinor` INTEGER NOT NULL, `targetDateEpochDay` INTEGER, `state` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_savings_goals_state` ON `savings_goals` (`state`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `goal_contributions` (`id` TEXT NOT NULL, `goalId` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `dateEpochDay` INTEGER NOT NULL, `note` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_contributions_goalId` ON `goal_contributions` (`goalId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_contributions_dateEpochDay` ON `goal_contributions` (`dateEpochDay`)")
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `wallets` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `currencyCode` TEXT NOT NULL, `archived` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_wallets_name` ON `wallets` (`name`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `finance_categories` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `kind` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_finance_categories_name` ON `finance_categories` (`name`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_finance_categories_kind` ON `finance_categories` (`kind`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `financial_movements` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `state` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `walletId` TEXT NOT NULL, `categoryId` TEXT, `description` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `note` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_financial_movements_walletId_dateEpochDay` ON `financial_movements` (`walletId`, `dateEpochDay`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_financial_movements_categoryId` ON `financial_movements` (`categoryId`)")
+            }
+        }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {

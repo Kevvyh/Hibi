@@ -51,15 +51,15 @@ El promedio del curso normaliza por el peso de las evaluaciones directas que ya 
 
 ### Finanzas
 
-- **Billetera:** `id`, nombre, tipo opcional, moneda, archivada. Cada usuario puede crear la cantidad que necesite; no hay un máximo fijo.
-- **Categoria:** `id`, nombre, tipo (ingreso/gasto/ambos), archivada.
-- **MovimientoFinanciero:** `id`, tipo (ingreso/gasto), estado (planificado/realizado/cancelado), importe, `billeteraId`, `categoriaId`, fechaPlanificada, fechaReal, descripción, nota opcional.
-- **Traspaso:** `id`, `billeteraOrigenId`, `billeteraDestinoId`, importe, fecha, nota opcional. No cuenta como ingreso ni gasto consolidado.
-- **Presupuesto:** `id`, `categoriaId`, inicioPeriodo, finPeriodo, limite, `billeteraId` opcional (nulo significa todas las billeteras).
-- **ObjetivoFinanciero:** `id`, nombre, importeObjetivo, fechaCreacion, fechaObjetivo opcional, estado (activo/completado/cancelado), descripción opcional.
-- **AporteObjetivo:** `id`, `objetivoId`, importe, fecha, `traspasoId` opcional, nota opcional. Puede vincularse a una transferencia/asignación y no representa automáticamente un gasto de consumo.
+- **Cuenta/billetera:** `id`, nombre único, moneda (CLP), archivada y fecha de creación. Se pueden crear tantas como se necesiten.
+- **Categoría:** `id`, nombre, tipo (ingreso/gasto/ambos) y fecha de creación. Se crea o reutiliza al registrar un movimiento.
+- **Movimiento financiero:** `id`, tipo (ingreso/gasto), estado (planificado/realizado), monto en pesos enteros, `walletId`, `categoryId` opcional, descripción, fecha y nota opcional.
+- **Traspaso:** `id`, cuenta origen/destino, monto, fecha y nota opcional. Descuenta del origen y suma al destino, pero no se considera ingreso ni gasto.
+- **Presupuesto mensual:** `id`, nombre de categoría, límite, mes de aplicación y cuenta opcional (nulo aplica a todas).
+- **Objetivo de ahorro/compra:** `id`, nombre, monto meta, fecha objetivo opcional y estado (activo/completado/cancelado).
+- **Aporte al objetivo:** `id`, `goalId`, monto, fecha y nota opcional. Su suma determina el avance del objetivo y se mantiene aparte del saldo y los gastos de las cuentas.
 
-El gasto planificado no modifica el saldo real hasta confirmarse. Los traspasos entre billeteras no aumentan ingresos ni gastos.
+Los movimientos planificados no modifican el saldo real hasta confirmarse. Los presupuestos comparan el límite mensual con gastos realizados de esa categoría. Los traspasos entre cuentas modifican sus saldos individuales, pero no el saldo consolidado ni los totales de ingresos/gastos. Los aportes a objetivos no se suman al saldo disponible ni se registran como gastos de consumo.
 
 ### Organización
 

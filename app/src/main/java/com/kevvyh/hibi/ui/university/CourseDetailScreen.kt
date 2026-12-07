@@ -76,7 +76,16 @@ fun CourseDetailScreen(
                 if (subject.attendanceRequiredPercent != null) Text("Asistencia mínima " + subject.attendanceRequiredPercent + "%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        TabRow(selectedTabIndex = tab) { courseTabs.forEachIndexed { index, title -> Tab(tab == index, { tab = index }, text = { Text(title) }) } }
+        TabRow(selectedTabIndex = tab) {
+            courseTabs.forEachIndexed { index, title ->
+                Tab(
+                    selected = tab == index,
+                    onClick = { tab = index },
+                    modifier = Modifier.height(48.dp),
+                    text = { Text(title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1) }
+                )
+            }
+        }
         when (tab) {
             0 -> EvaluationsTab(
                 components, subject,
