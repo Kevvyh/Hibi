@@ -62,8 +62,9 @@ El gasto planificado no modifica el saldo real hasta confirmarse. Los traspasos 
 
 ### Organización
 
-- **Tarea:** `id`, título, descripción opcional, fechaVencimiento opcional, prioridad, estado, fechaCreación, fechaCompletada opcional, `serieRecurrenteId` opcional.
-- **Evento:** `id`, título, descripción opcional, inicio, fin opcional, ubicación opcional, `serieRecurrenteId` opcional.
+- **Tarea:** `id`, título, descripción opcional, fechaVencimiento, prioridad, repetición semanal opcional, fechaCreación.
+- **OcurrenciaTarea:** `tareaId`, fechaVencimiento, completada. Se conserva cada fecha completada aunque la tarea se repita.
+- **Evento:** `id`, título, descripción opcional, inicio, ubicación opcional, repetición semanal opcional.
 - **SerieRecurrente:** `id`, tipoOrigen, inicio, frecuencia semanal, díasSemana, fechaFin opcional, activa, versión. Sin fechaFin sigue hasta que la persona la edite o desactive. Los cambios crean una versión nueva con fecha de vigencia, sin alterar el historial anterior.
 - **Recordatorio:** `id`, tipoOrigen, idOrigen, fechaHora, habilitado, estado. La referencia de origen se valida en la capa de dominio.
 - **PreferenciaRecordatorio:** `id`, tipo (registro diario/evaluación/actividad), horaLocal, habilitada, díasSemana opcional.

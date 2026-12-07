@@ -4,7 +4,7 @@ LifeOS es una aplicación Android local-first para reunir universidad, finanzas,
 
 ## Estado
 
-La base Android incluye el tema oscuro, navegación con Hoy al centro y transición celeste. Universidad ya permite crear, editar y eliminar asignaturas; sus reglas de aprobación, eximición, redondeo y asistencia se guardan localmente en Room. Las otras áreas siguen como estructura visual mientras avanzamos módulo por módulo. Los requisitos, modelo y arquitectura están en `docs/`.
+La base Android incluye el tema oscuro, navegación con Hoy al centro y transición celeste. Universidad permite guardar asignaturas, evaluaciones directas, notas vigentes, examen de aprobación y calcular promedios/notas necesarias. Organización permite guardar tareas y eventos, repetirlos semanalmente y conservar el historial de tareas completadas. Finanzas y progreso físico siguen en desarrollo. Los requisitos, modelo y arquitectura están en `docs/`.
 
 ## Abrir y compilar
 

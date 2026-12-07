@@ -54,17 +54,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.kevvyh.lifeos.data.LifeOsDatabase
+import com.kevvyh.lifeos.data.organization.OrganizationRepository
+import com.kevvyh.lifeos.data.organization.OrganizationViewModel
 import com.kevvyh.lifeos.data.university.UniversityRepository
 import com.kevvyh.lifeos.data.university.UniversityViewModel
 import com.kevvyh.lifeos.ui.theme.LifeOsInk
 import com.kevvyh.lifeos.ui.theme.LifeOsSky
 import com.kevvyh.lifeos.ui.theme.LifeOsTheme
 import com.kevvyh.lifeos.ui.university.UniversityScreen
+import com.kevvyh.lifeos.ui.organization.OrganizationScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var universityViewModel: UniversityViewModel
+    private lateinit var organizationViewModel: OrganizationViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,10 +77,14 @@ class MainActivity : ComponentActivity() {
             this,
             UniversityViewModel.Factory(UniversityRepository(database.universityDao()))
         )[UniversityViewModel::class.java]
+        organizationViewModel = ViewModelProvider(
+            this,
+            OrganizationViewModel.Factory(OrganizationRepository(database.organizationDao()))
+        )[OrganizationViewModel::class.java]
 
         setContent {
             LifeOsTheme {
-                LifeOsApp(universityViewModel)
+                LifeOsApp(universityViewModel, organizationViewModel)
             }
         }
     }
@@ -97,7 +105,7 @@ private val destinations = listOf(
 )
 
 @Composable
-private fun LifeOsApp(universityViewModel: UniversityViewModel) {
+private fun LifeOsApp(universityViewModel: UniversityViewModel, organizationViewModel: OrganizationViewModel) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(2) }
     val blurRadius = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -145,7 +153,7 @@ private fun LifeOsApp(universityViewModel: UniversityViewModel) {
                     0 -> UniversityScreen(universityViewModel, contentPadding)
                     1 -> ModuleScreen(contentPadding, "Finanzas", "Ingresos, gastos, presupuestos y objetivos.")
                     2 -> TodayScreen(contentPadding, subjects.size)
-                    3 -> ModuleScreen(contentPadding, "Organización", "Tareas, calendario y recordatorios.")
+                    3 -> OrganizationScreen(organizationViewModel, contentPadding)
                     else -> ModuleScreen(contentPadding, "Progreso físico", "Rutinas, sesiones y medidas.")
                 }
             }
