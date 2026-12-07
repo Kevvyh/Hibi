@@ -26,13 +26,14 @@ import com.kevvyh.hibi.data.finance.WalletEntity
 import com.kevvyh.hibi.data.physical.BodyMeasurementEntity
 import com.kevvyh.hibi.data.physical.ExerciseResultEntity
 import com.kevvyh.hibi.data.physical.PhysicalDao
+import com.kevvyh.hibi.data.physical.PhysicalProfileEntity
 import com.kevvyh.hibi.data.physical.RoutineExerciseEntity
 import com.kevvyh.hibi.data.physical.WorkoutRoutineEntity
 import com.kevvyh.hibi.data.physical.WorkoutSessionEntity
 
 @Database(
-    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class],
-    version = 12,
+    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class, PhysicalProfileEntity::class],
+    version = 13,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
@@ -51,8 +52,15 @@ abstract class HibiDatabase : RoomDatabase() {
                     context.applicationContext,
                     HibiDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build().also { instance = it }
             }
+
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `routine_exercises` ADD COLUMN `targetWeightKg` REAL")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `physical_profile` (`id` TEXT NOT NULL, `heightCm` REAL NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
 
         private val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {

@@ -5,6 +5,7 @@ import com.kevvyh.hibi.data.HibiDatabase
 import kotlinx.coroutines.flow.Flow
 
 class PhysicalRepository(private val dao: PhysicalDao, private val database: HibiDatabase) {
+    val profile: Flow<PhysicalProfileEntity?> = dao.observeProfile()
     val routines: Flow<List<WorkoutRoutineEntity>> = dao.observeRoutines()
     val routineExercises: Flow<List<RoutineExerciseEntity>> = dao.observeRoutineExercises()
     val sessions: Flow<List<WorkoutSessionEntity>> = dao.observeSessions()
@@ -42,6 +43,7 @@ class PhysicalRepository(private val dao: PhysicalDao, private val database: Hib
     }
 
     suspend fun saveMeasurement(measurement: BodyMeasurementEntity) = dao.saveMeasurement(measurement)
+    suspend fun saveProfile(profile: PhysicalProfileEntity) = dao.saveProfile(profile)
     suspend fun deleteMeasurement(measurement: BodyMeasurementEntity) = dao.deleteMeasurement(measurement)
 }
 

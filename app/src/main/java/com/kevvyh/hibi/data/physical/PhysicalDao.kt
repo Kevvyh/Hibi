@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PhysicalDao {
+    @Query("SELECT * FROM physical_profile LIMIT 1")
+    fun observeProfile(): Flow<PhysicalProfileEntity?>
+    @Upsert suspend fun saveProfile(profile: PhysicalProfileEntity)
+
     @Query("SELECT * FROM workout_routines WHERE active = 1 ORDER BY createdAtMillis ASC")
     fun observeRoutines(): Flow<List<WorkoutRoutineEntity>>
 

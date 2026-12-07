@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class PhysicalViewModel(private val repository: PhysicalRepository) : ViewModel() {
+    val profile = repository.profile.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val routines = repository.routines.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val routineExercises = repository.routineExercises.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val sessions = repository.sessions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -21,6 +22,7 @@ class PhysicalViewModel(private val repository: PhysicalRepository) : ViewModel(
         viewModelScope.launch { repository.saveSession(session, results) }
     fun deleteSession(session: WorkoutSessionEntity) = viewModelScope.launch { repository.deleteSession(session) }
     fun saveMeasurement(measurement: BodyMeasurementEntity) = viewModelScope.launch { repository.saveMeasurement(measurement) }
+    fun saveProfile(profile: PhysicalProfileEntity) = viewModelScope.launch { repository.saveProfile(profile) }
     fun deleteMeasurement(measurement: BodyMeasurementEntity) = viewModelScope.launch { repository.deleteMeasurement(measurement) }
 
     class Factory(private val repository: PhysicalRepository) : ViewModelProvider.Factory {

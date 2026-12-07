@@ -1,5 +1,6 @@
 package com.kevvyh.hibi.ui.physical
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +21,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.kevvyh.hibi.data.physical.*
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
@@ -35,69 +37,57 @@ fun PhysicalProgressScreen(viewModel: PhysicalViewModel, contentPadding: Padding
     val sessions by viewModel.sessions.collectAsState()
     val exerciseResults by viewModel.exerciseResults.collectAsState()
     val measurements by viewModel.measurements.collectAsState()
+    val profile by viewModel.profile.collectAsState()
     var editingRoutine by remember { mutableStateOf<WorkoutRoutineEntity?>(null) }
     var showRoutineEditor by remember { mutableStateOf(false) }
     var exerciseTarget by remember { mutableStateOf<WorkoutRoutineEntity?>(null) }
-    var sessionTarget by remember { mutableStateOf<WorkoutRoutineEntity?>(null) }
-    var showMeasurementEditor by remember { mutableStateOf(false) }
+    var showProfileEditor by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
     var routineDeleteTarget by remember { mutableStateOf<WorkoutRoutineEntity?>(null) }
     var sessionDeleteTarget by remember { mutableStateOf<WorkoutSessionEntity?>(null) }
-    var measurementDeleteTarget by remember { mutableStateOf<BodyMeasurementEntity?>(null)
-    }
     val today = LocalDate.now()
     val measured = measurements.sortedByDescending { it.dateEpochDay }
     val latestWeight = measured.firstNotNullOfOrNull { it.weightKg }
-    val previousWeight = measured.drop(1).firstNotNullOfOrNull { it.weightKg }
+    val bmi = if (latestWeight != null && profile != null) latestWeight / ((profile!!.heightCm / 100.0) * (profile!!.heightCm / 100.0)) else null
 
-    Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Text("Progreso físico", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
-        Text("Rutinas, sesiones y cambios físicos en un solo lugar.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("HOY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    val count = sessions.count { it.dateEpochDay == today.toEpochDay() && it.state == "COMPLETED" }
-                    Text("$count sesiones completadas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${routines.size} rutinas activas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    BackHandler(enabled = showHistory) { showHistory = false }
+
+    if (showHistory) {
+        WorkoutHistoryScreen(profile, latestWeight, bmi, sessions, exerciseResults, contentPadding, { showProfileEditor = true }, { showHistory = false }, { sessionDeleteTarget = it })
+    } else {
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Progreso físico", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
+                    Text("Tu semana de entrenamiento, a simple vista.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("PESO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    Text(latestWeight?.let { "${fmt(it)} kg" } ?: "Sin registro", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (latestWeight != null && previousWeight != null) {
-                        val delta = latestWeight - previousWeight
-                        Text("${if (delta > 0) "+" else ""}${fmt(delta)} kg desde el registro anterior", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                TextButton(onClick = { showHistory = true }) { Text("Historial") }
+            }
+            PhysicalStatsCard(latestWeight, profile?.heightCm, bmi, { showProfileEditor = true })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Esta semana", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Las rutinas se repiten cada semana hasta que las edites.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                IconButton(onClick = { editingRoutine = null; showRoutineEditor = true }) { Icon(Icons.Outlined.Add, "Crear rutina") }
             }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Rutinas semanales", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("Se repiten cada semana hasta que las cambies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            (0..6).forEach { offset ->
+                val day = monday.plusDays(offset.toLong())
+                val dayRoutines = routines.filter { routine -> routine.weekdaysCsv.split(",").mapNotNull(String::toIntOrNull).contains(day.dayOfWeek.value) }
+                CalendarDayCard(day, day == today, day.isAfter(today), dayRoutines, routineExercises, sessions,
+                    onEditRoutine = { editingRoutine = it; showRoutineEditor = true },
+                    onEditExercises = { exerciseTarget = it },
+                    onAddRoutine = { editingRoutine = null; showRoutineEditor = true },
+                    onComplete = { routine, exercises ->
+                        if (sessions.none { it.routineId == routine.id && it.dateEpochDay == day.toEpochDay() && it.state == "COMPLETED" }) {
+                            val sessionId = UUID.randomUUID().toString()
+                            val session = WorkoutSessionEntity(sessionId, routine.id, routine.name, day.toEpochDay(), "COMPLETED", "", System.currentTimeMillis())
+                            val results = exercises.map { exercise -> ExerciseResultEntity(UUID.randomUUID().toString(), sessionId, exercise.name, exercise.targetSets, exercise.targetRepetitions, exercise.targetWeightKg) }
+                            viewModel.saveSession(session, results)
+                        }
+                    })
             }
-            IconButton(onClick = { editingRoutine = null; showRoutineEditor = true }) { Icon(Icons.Outlined.Add, "Crear rutina") }
-        }
-        if (routines.isEmpty()) InfoCard("Aún no hay rutinas", "Programa los días en que quieres entrenar.")
-        routines.forEach { routine ->
-            val exercises = routineExercises.filter { it.routineId == routine.id }.sortedBy { it.position }
-            RoutineCard(routine, exercises,
-                onEdit = { editingRoutine = routine; showRoutineEditor = true },
-                onExercises = { exerciseTarget = routine },
-                onSession = { sessionTarget = routine },
-                onDelete = { routineDeleteTarget = routine })
-        }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Mediciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { showMeasurementEditor = true }) { Icon(Icons.Outlined.Add, "Registrar medición") }
-        }
-        if (measured.isEmpty()) Text("Registra peso o medidas con fecha para ver tu evolución.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        measured.forEach { item -> MeasurementCard(item) { measurementDeleteTarget = item } }
-
-        Text("Historial de entrenamientos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        if (sessions.isEmpty()) Text("Las sesiones completadas aparecerán aquí.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        sessions.take(20).forEach { session ->
-            SessionCard(session, exerciseResults.filter { it.sessionId == session.id }) { sessionDeleteTarget = session }
         }
     }
 
@@ -119,39 +109,83 @@ fun PhysicalProgressScreen(viewModel: PhysicalViewModel, contentPadding: Padding
                 exerciseTarget = null
             }
     }
-    sessionTarget?.let { routine ->
-        val exercises = routineExercises.filter { it.routineId == routine.id }.sortedBy { it.position }
-        WorkoutLogDialog(routine, exercises, onDismiss = { sessionTarget = null }) { results, note ->
-            val id = UUID.randomUUID().toString()
-            viewModel.saveSession(WorkoutSessionEntity(id, routine.id, routine.name, today.toEpochDay(), "COMPLETED", note, System.currentTimeMillis()), results.map { it.copy(id = UUID.randomUUID().toString(), sessionId = id) })
-            sessionTarget = null
-        }
+    if (showProfileEditor) ProfileEditorDialog(profile, latestWeight, onDismiss = { showProfileEditor = false }) { weight, height ->
+        viewModel.saveProfile(PhysicalProfileEntity(heightCm = height, updatedAtMillis = System.currentTimeMillis()))
+        viewModel.saveMeasurement(BodyMeasurementEntity(UUID.randomUUID().toString(), today.toEpochDay(), weight, null, null, null))
+        showProfileEditor = false
     }
-    if (showMeasurementEditor) MeasurementEditorDialog(onDismiss = { showMeasurementEditor = false }) { viewModel.saveMeasurement(it); showMeasurementEditor = false }
     routineDeleteTarget?.let { routine -> AlertDialog(onDismissRequest = { routineDeleteTarget = null }, title = { Text("Eliminar rutina") }, text = { Text("¿Eliminar «${routine.name}»? Las sesiones anteriores quedarán en el historial.") }, confirmButton = { TextButton(onClick = { viewModel.deleteRoutine(routine); routineDeleteTarget = null }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { routineDeleteTarget = null }) { Text("Cancelar") } }) }
     sessionDeleteTarget?.let { session -> AlertDialog(onDismissRequest = { sessionDeleteTarget = null }, title = { Text("Eliminar sesión") }, text = { Text("¿Eliminar «${session.routineName}» del historial?") }, confirmButton = { TextButton(onClick = { viewModel.deleteSession(session); sessionDeleteTarget = null }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { sessionDeleteTarget = null }) { Text("Cancelar") } }) }
-    measurementDeleteTarget?.let { item -> AlertDialog(onDismissRequest = { measurementDeleteTarget = null }, title = { Text("Eliminar medición") }, text = { Text("¿Eliminar esta medición del historial?") }, confirmButton = { TextButton(onClick = { viewModel.deleteMeasurement(item); measurementDeleteTarget = null }) { Text("Eliminar") } }, dismissButton = { TextButton(onClick = { measurementDeleteTarget = null }) { Text("Cancelar") } }) }
 }
 
 @Composable
-private fun RoutineCard(routine: WorkoutRoutineEntity, exercises: List<RoutineExerciseEntity>, onEdit: () -> Unit, onExercises: () -> Unit, onSession: () -> Unit, onDelete: () -> Unit) {
+private fun PhysicalStatsCard(weightKg: Double?, heightCm: Double?, bmi: Double?, onEdit: () -> Unit) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                StatValue("PESO", weightKg?.let { "${fmt(it)} kg" } ?: "—")
+                StatValue("ALTURA", heightCm?.let { "${fmt(it)} cm" } ?: "—")
+                StatValue("IMC", bmi?.let { fmt(it) } ?: "—")
+            }
+            if (weightKg == null || heightCm == null) Text("Ingresa tu peso y altura para calcular tu IMC.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onEdit, modifier = Modifier.align(Alignment.End)) { Text(if (weightKg == null || heightCm == null) "Ingresar datos" else "Actualizar peso o altura") }
+        }
+    }
+}
+
+@Composable
+private fun StatValue(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun WorkoutHistoryScreen(profile: PhysicalProfileEntity?, weightKg: Double?, bmi: Double?, sessions: List<WorkoutSessionEntity>, results: List<ExerciseResultEntity>, contentPadding: PaddingValues, onEditProfile: () -> Unit, onBack: () -> Unit, onDeleteSession: (WorkoutSessionEntity) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ Semana") }
+            Text("Historial", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        }
+        PhysicalStatsCard(weightKg, profile?.heightCm, bmi, onEditProfile)
+        Text("Entrenamientos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        if (sessions.isEmpty()) Text("Las rutinas que marques como realizadas aparecerán aquí.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        sessions.take(100).forEach { session -> SessionCard(session, results.filter { it.sessionId == session.id }) { onDeleteSession(session) } }
+    }
+}
+
+@Composable
+private fun CalendarDayCard(day: LocalDate, isToday: Boolean, isFuture: Boolean, routines: List<WorkoutRoutineEntity>, allExercises: List<RoutineExerciseEntity>, sessions: List<WorkoutSessionEntity>, onEditRoutine: (WorkoutRoutineEntity) -> Unit, onEditExercises: (WorkoutRoutineEntity) -> Unit, onAddRoutine: () -> Unit, onComplete: (WorkoutRoutineEntity, List<RoutineExerciseEntity>) -> Unit) {
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.FitnessCenter, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
-                Text(routine.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "Eliminar rutina", tint = MaterialTheme.colorScheme.error) }
+                Text(day.format(DateTimeFormatter.ofPattern("EEEE d", esCL)).replaceFirstChar { it.titlecase(esCL) }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (isToday) Text("HOY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
-            if (routine.description.isNotBlank()) Text(routine.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(weekdayLabels(routine.weekdaysCsv), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("${exercises.size} ejercicios", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                TextButton(onClick = onEdit) { Text("Editar") }
-                TextButton(onClick = onExercises) { Text("Ejercicios") }
-                TextButton(onClick = onSession, enabled = exercises.isNotEmpty()) { Text("Registrar sesión") }
+            if (routines.isEmpty()) {
+                Text("Descanso", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onAddRoutine) { Icon(Icons.Outlined.Add, null); Text(" Agregar rutina") }
+            } else routines.forEach { routine ->
+                val exercises = allExercises.filter { it.routineId == routine.id }.sortedBy { it.position }
+                val completed = sessions.any { it.routineId == routine.id && it.dateEpochDay == day.toEpochDay() && it.state == "COMPLETED" }
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.FitnessCenter, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(7.dp))
+                    Text(routine.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onEditRoutine(routine) }) { Text("Editar") }
+                }
+                if (exercises.isEmpty()) Text("Agrega ejercicios a esta rutina.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                exercises.forEach { exercise ->
+                    val load = exercise.targetWeightKg?.let { " · ${fmt(it)} kg" }.orEmpty()
+                    Text("• ${exercise.name}  ·  ${exercise.targetSets} series × ${exercise.targetRepetitions}$load", style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TextButton(onClick = { onEditExercises(routine) }) { Text("Ejercicios y cargas") }
+                    Button(onClick = { onComplete(routine, exercises) }, enabled = exercises.isNotEmpty() && !completed && !isFuture) { Text(if (completed) "Realizada ✓" else if (isFuture) "Programada" else "Marcar realizada") }
+                }
             }
-            if (exercises.isEmpty()) Text("Agrega ejercicios para registrar una sesión.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -202,6 +236,28 @@ private fun SessionCard(session: WorkoutSessionEntity, results: List<ExerciseRes
 }
 
 @Composable
+private fun ProfileEditorDialog(profile: PhysicalProfileEntity?, currentWeight: Double?, onDismiss: () -> Unit, onSave: (Double, Double) -> Unit) {
+    var weightText by remember(profile?.updatedAtMillis, currentWeight) { mutableStateOf(currentWeight?.toString().orEmpty()) }
+    var heightText by remember(profile?.updatedAtMillis) { mutableStateOf(profile?.heightCm?.toString().orEmpty()) }
+    fun parse(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
+    val weight = parse(weightText)
+    val height = parse(heightText)
+    val valid = weight != null && weight in 20.0..400.0 && height != null && height in 80.0..250.0
+    val previewBmi = if (valid) weight!! / ((height!! / 100.0) * (height / 100.0)) else null
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Datos físicos") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(weightText, { weightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' } }, label = { Text("Peso actual (kg)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(heightText, { heightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' } }, label = { Text("Altura (cm)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (previewBmi != null) Text("IMC calculado: ${fmt(previewBmi)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                else Text("Ingresa un peso entre 20 y 400 kg y una altura entre 80 y 250 cm.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(enabled = valid, onClick = { onSave(weight!!, height!!) }) { Text("Guardar datos") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+}
+
+@Composable
 private fun RoutineEditorDialog(routine: WorkoutRoutineEntity?, onDismiss: () -> Unit, onSave: (String, String, Set<Int>) -> Unit) {
     var name by remember(routine?.id) { mutableStateOf(routine?.name.orEmpty()) }
     var description by remember(routine?.id) { mutableStateOf(routine?.description.orEmpty()) }
@@ -221,21 +277,32 @@ private fun RoutineEditorDialog(routine: WorkoutRoutineEntity?, onDismiss: () ->
 private fun ExerciseManagerDialog(routine: WorkoutRoutineEntity, existing: List<RoutineExerciseEntity>, onDismiss: () -> Unit, onSave: (List<RoutineExerciseEntity>) -> Unit) {
     var newName by remember(routine.id) { mutableStateOf("") }
     val list = remember(routine.id) { mutableStateListOf<RoutineExerciseEntity>().apply { addAll(existing.sortedBy { it.position }) } }
+    val drafts = remember(routine.id) { mutableStateMapOf<String, ExerciseEditDraft>().apply { existing.forEach { put(it.id, ExerciseEditDraft(it.name, it.targetSets.toString(), it.targetRepetitions.toString(), it.targetWeightKg?.toString().orEmpty())) } } }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Ejercicios · ${routine.name}") }, properties = DialogProperties(usePlatformDefaultWidth = false),
         text = { Column(Modifier.fillMaxWidth(0.94f).heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("Al guardar una sesión podrás anotar series, repeticiones y peso.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            list.forEach { exercise -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(exercise.name, modifier = Modifier.weight(1f))
-                IconButton(onClick = { list.remove(exercise) }) { Icon(Icons.Outlined.DeleteOutline, "Quitar ejercicio", tint = MaterialTheme.colorScheme.error) }
-            } }
+            Text("Define las series, repeticiones y carga que aparecerán en el calendario.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            list.forEach { exercise ->
+                val draft = drafts[exercise.id] ?: ExerciseEditDraft(exercise.name, "3", "10", "")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(draft.name, { drafts[exercise.id] = draft.copy(name = it) }, label = { Text("Ejercicio") }, singleLine = true, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { list.remove(exercise); drafts.remove(exercise.id) }) { Icon(Icons.Outlined.DeleteOutline, "Quitar ejercicio", tint = MaterialTheme.colorScheme.error) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(draft.sets, { drafts[exercise.id] = draft.copy(sets = it.filter(Char::isDigit)) }, label = { Text("Series") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(draft.reps, { drafts[exercise.id] = draft.copy(reps = it.filter(Char::isDigit)) }, label = { Text("Reps.") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(draft.kg, { drafts[exercise.id] = draft.copy(kg = it.filter { c -> c.isDigit() || c == '.' || c == ',' }) }, label = { Text("Kg") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f))
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(newName, { newName = it }, label = { Text("Nuevo ejercicio") }, singleLine = true, modifier = Modifier.weight(1f))
-                IconButton(onClick = { if (newName.isNotBlank() && list.none { it.name.equals(newName.trim(), true) }) { list.add(RoutineExerciseEntity(UUID.randomUUID().toString(), routine.id, newName.trim(), list.size)); newName = "" } }, enabled = newName.isNotBlank()) { Icon(Icons.Outlined.Add, "Agregar ejercicio") }
+                IconButton(onClick = { if (newName.isNotBlank() && list.none { (drafts[it.id]?.name ?: it.name).equals(newName.trim(), true) }) { val id = UUID.randomUUID().toString(); list.add(RoutineExerciseEntity(id, routine.id, newName.trim(), list.size)); drafts[id] = ExerciseEditDraft(newName.trim(), "3", "10", ""); newName = "" } }, enabled = newName.isNotBlank()) { Icon(Icons.Outlined.Add, "Agregar ejercicio") }
             }
         } },
-        confirmButton = { TextButton(onClick = { onSave(list.toList()) }) { Text("Guardar ejercicios") } },
+        confirmButton = { TextButton(enabled = list.all { val d = drafts[it.id]; (d?.name?.isNotBlank() == true) && (d.sets.toIntOrNull() ?: 0) > 0 && (d.reps.toIntOrNull() ?: 0) > 0 && (d.kg.isBlank() || (d.kg.replace(',', '.').toDoubleOrNull() ?: -1.0) >= 0) }, onClick = { onSave(list.mapIndexed { index, item -> val d = drafts[item.id]!!; item.copy(name = d.name.trim(), position = index, targetSets = d.sets.toInt(), targetRepetitions = d.reps.toInt(), targetWeightKg = d.kg.replace(',', '.').toDoubleOrNull()) }) }) { Text("Guardar ejercicios") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
+
+private data class ExerciseEditDraft(val name: String, val sets: String, val reps: String, val kg: String)
 
 private data class ResultDraft(val sets: String, val reps: String, val kg: String)
 

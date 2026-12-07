@@ -22,7 +22,15 @@ data class RoutineExerciseEntity(
     val name: String,
     val position: Int,
     val targetSets: Int = 3,
-    val targetRepetitions: Int = 10
+    val targetRepetitions: Int = 10,
+    val targetWeightKg: Double? = null
+)
+
+@Entity(tableName = "physical_profile")
+data class PhysicalProfileEntity(
+    @PrimaryKey val id: String = "local",
+    val heightCm: Double,
+    val updatedAtMillis: Long
 )
 
 @Entity(tableName = "workout_sessions", indices = [Index("routineId"), Index("dateEpochDay")])

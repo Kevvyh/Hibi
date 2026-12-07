@@ -75,10 +75,11 @@ Las evaluaciones conservan su fecha en su componente y las sesiones en su entida
 ### Progreso físico
 
 - **Rutina (`workout_routines`):** `id`, nombre, descripción, días de la semana y estado activo. Los días se repiten cada semana mientras la rutina siga activa; editar los días cambia las repeticiones futuras.
-- **Ejercicio de rutina (`routine_exercises`):** `id`, `routineId`, nombre, posición, series objetivo y repeticiones objetivo. Al registrar una sesión se guarda además el resultado real del ejercicio.
+- **Ejercicio de rutina (`routine_exercises`):** `id`, `routineId`, nombre, posición, series objetivo, repeticiones objetivo y peso objetivo opcional. El calendario semanal muestra estos valores; al marcar una sesión como realizada, se copian al historial.
 - **Sesión (`workout_sessions`):** `id`, `routineId` opcional, nombre de rutina guardado como referencia histórica, fecha, estado y nota. El historial permanece aunque se edite o elimine la rutina.
 - **Resultado de ejercicio (`exercise_results`):** `id`, `sessionId`, nombre del ejercicio guardado, series, repeticiones y peso utilizado opcional.
-- **Medición corporal (`body_measurements`):** `id`, fecha y valores opcionales de peso, cintura, cadera y pecho, más una nota opcional.
+- **Perfil físico (`physical_profile`):** altura en centímetros para calcular el IMC junto al último peso registrado.
+- **Historial de peso (`body_measurements`):** `id`, fecha y peso registrado. Los campos de medidas anteriores se conservan en el esquema para no perder datos ya guardados.
 
 ### Registro diario y panel
 
