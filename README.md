@@ -4,7 +4,7 @@ LifeOS es una aplicación Android local-first para reunir universidad, finanzas,
 
 ## Estado
 
-La base Android incluye el tema oscuro y la navegación inicial entre Hoy y los cuatro módulos. Las pantallas son el armazón visual; todavía no guardan registros. Los requisitos y el modelo de datos están en `docs/`.
+La base Android incluye el tema oscuro, navegación con Hoy al centro y transición celeste. Universidad ya permite crear, editar y eliminar asignaturas; sus reglas de aprobación, eximición, redondeo y asistencia se guardan localmente en Room. Las otras áreas siguen como estructura visual mientras avanzamos módulo por módulo. Los requisitos, modelo y arquitectura están en `docs/`.
 
 ## Abrir y compilar
 
@@ -30,3 +30,4 @@ El Honor 400 5G es el dispositivo de vista previa principal. Después de cambios
 ```
 
 El script compila la aplicación, la instala en el Honor conectado y la abre. Se detiene con un mensaje si el teléfono no está conectado y autorizado.
+

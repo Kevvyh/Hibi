@@ -27,11 +27,11 @@ La primera estructura organiza los paquetes por responsabilidad (`ui`, `domain`,
 
 ## Navegación inicial
 
-La barra inferior tendrá cinco destinos: **Hoy**, **Universidad**, **Finanzas**, **Organización** y **Progreso físico**. El destino Hoy resume las áreas; las fechas de evaluaciones y entrenamientos se consultan desde sus módulos de origen, sin duplicarlas.
+La barra inferior tendrá cinco destinos: **Universidad**, **Finanzas**, **Hoy** (centrado), **Organización** y **Progreso físico**. Hoy resume las áreas; las fechas de evaluaciones y entrenamientos se consultan desde sus módulos de origen, sin duplicarlas. Los cambios entre pestañas combinan desvanecido y un desenfoque breve. La pestaña Hoy usa celeste claro como acento.
 
 ## Persistencia y privacidad
 
-Room es la fuente local de verdad. La interfaz observa cambios desde ViewModels y no ejecuta consultas SQL directamente. Los cálculos académicos y financieros vivirán en lógica de dominio para poder verificarlos sin depender de Compose. Las operaciones que afectan varios registros se harán en transacciones.
+Room es la fuente local de verdad. La primera entidad persistida es Asignatura, incluidas sus reglas obligatorias y asistencia manual. La interfaz observa cambios desde ViewModels y no ejecuta consultas SQL directamente. Los cálculos académicos y financieros vivirán en lógica de dominio para poder verificarlos sin depender de Compose. Las operaciones que afectan varios registros se harán en transacciones.
 
 Las migraciones conservarán datos entre versiones. Antes de V1 se añadirá exportación/restauración; la base local por sí sola no se considera cifrada.
 
@@ -48,3 +48,4 @@ Los avisos usarán los mecanismos del sistema Android y se reprogramarán despu�
 5. Finanzas, progreso físico, panel, notificaciones y respaldo.
 
 Cada entrega mantendrá la app ejecutable y local-first.
+

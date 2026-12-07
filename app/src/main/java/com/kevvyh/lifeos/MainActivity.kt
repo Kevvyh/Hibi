@@ -1,13 +1,18 @@
 package com.kevvyh.lifeos
 
 import android.os.Bundle
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,26 +35,48 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import com.kevvyh.lifeos.data.LifeOsDatabase
+import com.kevvyh.lifeos.data.university.UniversityRepository
+import com.kevvyh.lifeos.data.university.UniversityViewModel
+import com.kevvyh.lifeos.ui.theme.LifeOsInk
+import com.kevvyh.lifeos.ui.theme.LifeOsSky
 import com.kevvyh.lifeos.ui.theme.LifeOsTheme
-
+import com.kevvyh.lifeos.ui.university.UniversityScreen
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 class MainActivity : ComponentActivity() {
+    private lateinit var universityViewModel: UniversityViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val database = LifeOsDatabase.getInstance(applicationContext)
+        universityViewModel = ViewModelProvider(
+            this,
+            UniversityViewModel.Factory(UniversityRepository(database.universityDao()))
+        )[UniversityViewModel::class.java]
+
         setContent {
             LifeOsTheme {
-                LifeOsApp()
+                LifeOsApp(universityViewModel)
             }
         }
     }
@@ -57,52 +84,82 @@ class MainActivity : ComponentActivity() {
 
 private data class Destination(
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val isToday: Boolean = false
 )
 
 private val destinations = listOf(
-    Destination("Hoy", Icons.Outlined.Home),
     Destination("Uni", Icons.Outlined.School),
     Destination("Dinero", Icons.Outlined.AccountBalanceWallet),
+    Destination("Hoy", Icons.Outlined.Home, isToday = true),
     Destination("Organizar", Icons.Outlined.CalendarMonth),
     Destination("Físico", Icons.Outlined.FitnessCenter)
 )
 
 @Composable
-private fun LifeOsApp() {
-    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+private fun LifeOsApp(universityViewModel: UniversityViewModel) {
+    var selectedIndex by rememberSaveable { mutableIntStateOf(2) }
+    val blurRadius = remember { Animatable(0f) }
+    val colors = MaterialTheme.colorScheme
+    val subjects by universityViewModel.subjects.collectAsState()
+
+    LaunchedEffect(selectedIndex) {
+        blurRadius.snapTo(4f)
+        blurRadius.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)
+        )
+    }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = colors.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBar(containerColor = colors.surface) {
                 destinations.forEachIndexed { index, destination ->
+                    val selected = selectedIndex == index
+                    val today = destination.isToday
                     NavigationBarItem(
-                        selected = selectedIndex == index,
-                        onClick = { selectedIndex = index },
+                        selected = selected,
+                        onClick = { if (!selected) selectedIndex = index },
                         icon = { Icon(destination.icon, contentDescription = destination.label) },
-                        label = { Text(destination.label) }
+                        label = { Text(destination.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = if (today) LifeOsInk else colors.onSecondaryContainer,
+                            selectedTextColor = if (today) LifeOsSky else colors.secondary,
+                            indicatorColor = if (today) LifeOsSky else colors.secondaryContainer,
+                            unselectedIconColor = if (today) LifeOsSky else colors.onSurfaceVariant,
+                            unselectedTextColor = if (today) LifeOsSky else colors.onSurfaceVariant
+                        )
                     )
                 }
             }
         }
     ) { contentPadding ->
-        when (selectedIndex) {
-            0 -> TodayScreen(contentPadding)
-            1 -> ModuleScreen(contentPadding, "Universidad", "Asignaturas, evaluaciones y notas.")
-            2 -> ModuleScreen(contentPadding, "Finanzas", "Ingresos, gastos, presupuestos y objetivos.")
-            3 -> ModuleScreen(contentPadding, "Organización", "Tareas, calendario y recordatorios.")
-            else -> ModuleScreen(contentPadding, "Progreso físico", "Rutinas, sesiones y medidas.")
+        AnimatedContent(
+            targetState = selectedIndex,
+            transitionSpec = { fadeIn(tween(210)) togetherWith fadeOut(tween(160)) },
+            label = "lifeos-tab-transition"
+        ) { destinationIndex ->
+            Box(Modifier.blur(blurRadius.value.dp)) {
+                when (destinationIndex) {
+                    0 -> UniversityScreen(universityViewModel, contentPadding)
+                    1 -> ModuleScreen(contentPadding, "Finanzas", "Ingresos, gastos, presupuestos y objetivos.")
+                    2 -> TodayScreen(contentPadding, subjects.size)
+                    3 -> ModuleScreen(contentPadding, "Organización", "Tareas, calendario y recordatorios.")
+                    else -> ModuleScreen(contentPadding, "Progreso físico", "Rutinas, sesiones y medidas.")
+                }
+                if (destinationIndex == 0) {
+                    UniversityScreen(universityViewModel, contentPadding)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun TodayScreen(contentPadding: PaddingValues) {
+private fun TodayScreen(contentPadding: PaddingValues, subjectCount: Int) {
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding),
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(start = 22.dp, top = 28.dp, end = 22.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -120,35 +177,17 @@ private fun TodayScreen(contentPadding: PaddingValues) {
         }
         item {
             SummaryCard(
-                title = "Universidad",
-                value = "Sin asignaturas todavía",
-                detail = "Agrega tus ramos y sus condiciones de evaluación."
+                "Universidad",
+                if (subjectCount == 1) "1 asignatura" else if (subjectCount == 0) "Sin asignaturas todavía" else "$subjectCount asignaturas",
+                if (subjectCount == 0) "Agrega tus ramos y sus condiciones de evaluación." else "Tus condiciones académicas están guardadas en este dispositivo."
             )
         }
-        item {
-            SummaryCard(
-                title = "Finanzas",
-                value = "Tu saldo comienza aquí",
-                detail = "Registra movimientos y objetivos de compra."
-            )
-        }
-        item {
-            SummaryCard(
-                title = "Organización",
-                value = "Un día a la vez",
-                detail = "Tus tareas y próximos eventos aparecerán aquí."
-            )
-        }
-        item {
-            SummaryCard(
-                title = "Progreso físico",
-                value = "Tu constancia, paso a paso",
-                detail = "Programa una rutina y registra cada sesión."
-            )
-        }
+        item { SummaryCard("Finanzas", "Tu saldo comienza aquí", "Registra movimientos y objetivos de compra.") }
+        item { SummaryCard("Organización", "Un día a la vez", "Tus tareas y próximos eventos aparecerán aquí.") }
+        item { SummaryCard("Progreso físico", "Tu constancia, paso a paso", "Programa una rutina y registra cada sesión.") }
         item {
             Text(
-                text = "Los avisos diarios de las 12:00, 16:00 y 22:00 aparecerán aquí cuando estén activos.",
+                "Los avisos diarios de las 12:00, 16:00 y 22:00 aparecerán aquí cuando estén activos.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
@@ -160,10 +199,7 @@ private fun TodayScreen(contentPadding: PaddingValues) {
 @Composable
 private fun ModuleScreen(contentPadding: PaddingValues, title: String, description: String) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .padding(horizontal = 22.dp, vertical = 28.dp),
+        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 22.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
@@ -173,13 +209,10 @@ private fun ModuleScreen(contentPadding: PaddingValues, title: String, descripti
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Preparando este espacio", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "La estructura está lista. En la siguiente entrega conectaremos este módulo con tus datos locales.",
+                    "La estructura está lista. En las próximas entregas conectaremos este módulo con tus datos locales.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -195,10 +228,7 @@ private fun SummaryCard(title: String, value: String, detail: String) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(18.dp),
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top
         ) {
@@ -210,4 +240,6 @@ private fun SummaryCard(title: String, value: String, detail: String) {
         }
     }
 }
+
+
 
