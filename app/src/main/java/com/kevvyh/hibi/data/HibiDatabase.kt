@@ -23,16 +23,23 @@ import com.kevvyh.hibi.data.finance.FinanceBudgetEntity
 import com.kevvyh.hibi.data.finance.SavingsGoalEntity
 import com.kevvyh.hibi.data.finance.GoalContributionEntity
 import com.kevvyh.hibi.data.finance.WalletEntity
+import com.kevvyh.hibi.data.physical.BodyMeasurementEntity
+import com.kevvyh.hibi.data.physical.ExerciseResultEntity
+import com.kevvyh.hibi.data.physical.PhysicalDao
+import com.kevvyh.hibi.data.physical.RoutineExerciseEntity
+import com.kevvyh.hibi.data.physical.WorkoutRoutineEntity
+import com.kevvyh.hibi.data.physical.WorkoutSessionEntity
 
 @Database(
-    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class],
-    version = 11,
+    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class],
+    version = 12,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
     abstract fun universityDao(): UniversityDao
     abstract fun organizationDao(): OrganizationDao
     abstract fun financeDao(): FinanceDao
+    abstract fun physicalDao(): PhysicalDao
 
     companion object {
         @Volatile
@@ -44,8 +51,24 @@ abstract class HibiDatabase : RoomDatabase() {
                     context.applicationContext,
                     HibiDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build().also { instance = it }
             }
+
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `workout_routines` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `weekdaysCsv` TEXT NOT NULL, `active` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_routines_active` ON `workout_routines` (`active`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `routine_exercises` (`id` TEXT NOT NULL, `routineId` TEXT NOT NULL, `name` TEXT NOT NULL, `position` INTEGER NOT NULL, `targetSets` INTEGER NOT NULL, `targetRepetitions` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_exercises_routineId_position` ON `routine_exercises` (`routineId`, `position`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `workout_sessions` (`id` TEXT NOT NULL, `routineId` TEXT, `routineName` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `state` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_sessions_routineId` ON `workout_sessions` (`routineId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workout_sessions_dateEpochDay` ON `workout_sessions` (`dateEpochDay`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `exercise_results` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `exerciseName` TEXT NOT NULL, `sets` INTEGER NOT NULL, `repetitions` INTEGER NOT NULL, `weightKg` REAL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_results_sessionId` ON `exercise_results` (`sessionId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `body_measurements` (`id` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `weightKg` REAL, `waistCm` REAL, `hipCm` REAL, `chestCm` REAL, `note` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_body_measurements_dateEpochDay` ON `body_measurements` (`dateEpochDay`)")
+            }
+        }
 
         private val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {

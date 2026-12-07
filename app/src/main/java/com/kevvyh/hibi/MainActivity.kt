@@ -60,12 +60,15 @@ import com.kevvyh.hibi.data.university.UniversityRepository
 import com.kevvyh.hibi.data.university.UniversityViewModel
 import com.kevvyh.hibi.data.finance.FinanceRepository
 import com.kevvyh.hibi.data.finance.FinanceViewModel
+import com.kevvyh.hibi.data.physical.PhysicalRepository
+import com.kevvyh.hibi.data.physical.PhysicalViewModel
 import com.kevvyh.hibi.ui.theme.HibiInk
 import com.kevvyh.hibi.ui.theme.HibiSky
 import com.kevvyh.hibi.ui.theme.HibiTheme
 import com.kevvyh.hibi.ui.university.UniversityScreen
 import com.kevvyh.hibi.ui.organization.OrganizationScreen
 import com.kevvyh.hibi.ui.finance.FinanceScreen
+import com.kevvyh.hibi.ui.physical.PhysicalProgressScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -73,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var universityViewModel: UniversityViewModel
     private lateinit var organizationViewModel: OrganizationViewModel
     private lateinit var financeViewModel: FinanceViewModel
+    private lateinit var physicalViewModel: PhysicalViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,10 +93,14 @@ class MainActivity : ComponentActivity() {
             this,
             FinanceViewModel.Factory(FinanceRepository(database.financeDao(), database))
         )[FinanceViewModel::class.java]
+        physicalViewModel = ViewModelProvider(
+            this,
+            PhysicalViewModel.Factory(PhysicalRepository(database.physicalDao(), database))
+        )[PhysicalViewModel::class.java]
 
         setContent {
             HibiTheme {
-                HibiApp(universityViewModel, organizationViewModel, financeViewModel)
+                HibiApp(universityViewModel, organizationViewModel, financeViewModel, physicalViewModel)
             }
         }
     }
@@ -113,7 +121,7 @@ private val destinations = listOf(
 )
 
 @Composable
-private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewModel: OrganizationViewModel, financeViewModel: FinanceViewModel) {
+private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewModel: OrganizationViewModel, financeViewModel: FinanceViewModel, physicalViewModel: PhysicalViewModel) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(2) }
     val blurRadius = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -162,7 +170,7 @@ private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewMo
                     1 -> FinanceScreen(financeViewModel, contentPadding)
                     2 -> TodayScreen(contentPadding, subjects.size)
                     3 -> OrganizationScreen(organizationViewModel, contentPadding)
-                    else -> ModuleScreen(contentPadding, "Progreso físico", "Rutinas, sesiones y medidas.")
+                    else -> PhysicalProgressScreen(physicalViewModel, contentPadding)
                 }
             }
         }

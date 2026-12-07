@@ -74,12 +74,11 @@ Las evaluaciones conservan su fecha en su componente y las sesiones en su entida
 
 ### Progreso físico
 
-- **Rutina:** `id`, nombre, descripción opcional, activa, `serieRecurrenteId` opcional.
-- **Ejercicio:** `id`, nombre, grupoMuscular opcional, descripción opcional.
-- **EjercicioRutina:** `id`, `rutinaId`, `ejercicioId`, orden, seriesObjetivo opcional, repeticionesObjetivo opcional, descansoSegundos opcional.
-- **SesionEntrenamiento:** `id`, `rutinaId` opcional, fechaHoraProgramada, fechaHoraInicio opcional, fechaHoraFin opcional, estado (programada/completada/omitida), nota opcional.
-- **ResultadoEjercicio:** `id`, `sesionId`, `ejercicioId`, númeroSerie, repeticiones, peso opcional, nota opcional.
-- **MedicionCorporal:** `id`, fecha, peso opcional, unidadPeso, medidas opcionales (por ejemplo, cintura), nota opcional.
+- **Rutina (`workout_routines`):** `id`, nombre, descripción, días de la semana y estado activo. Los días se repiten cada semana mientras la rutina siga activa; editar los días cambia las repeticiones futuras.
+- **Ejercicio de rutina (`routine_exercises`):** `id`, `routineId`, nombre, posición, series objetivo y repeticiones objetivo. Al registrar una sesión se guarda además el resultado real del ejercicio.
+- **Sesión (`workout_sessions`):** `id`, `routineId` opcional, nombre de rutina guardado como referencia histórica, fecha, estado y nota. El historial permanece aunque se edite o elimine la rutina.
+- **Resultado de ejercicio (`exercise_results`):** `id`, `sessionId`, nombre del ejercicio guardado, series, repeticiones y peso utilizado opcional.
+- **Medición corporal (`body_measurements`):** `id`, fecha y valores opcionales de peso, cintura, cadera y pecho, más una nota opcional.
 
 ### Registro diario y panel
 
