@@ -21,10 +21,12 @@ class FinanceViewModel(private val repository: FinanceRepository) : ViewModel() 
     fun archiveWallet(wallet: WalletEntity, archived: Boolean) = viewModelScope.launch { repository.archiveWallet(wallet, archived) }
     fun saveMovement(movement: FinancialMovementEntity, categoryName: String) = viewModelScope.launch { repository.saveMovement(movement, categoryName) }
     fun deleteMovement(movement: FinancialMovementEntity) = viewModelScope.launch { repository.deleteMovement(movement) }
+    fun archiveCategory(category: FinanceCategoryEntity) = viewModelScope.launch { repository.archiveCategory(category) }
+    fun saveCategory(category: FinanceCategoryEntity) = viewModelScope.launch { repository.saveCategory(category) }
     fun saveBudget(budget: FinanceBudgetEntity) = viewModelScope.launch { repository.saveBudget(budget) }
     fun deleteBudget(budget: FinanceBudgetEntity) = viewModelScope.launch { repository.deleteBudget(budget) }
     fun saveGoal(goal: SavingsGoalEntity) = viewModelScope.launch { repository.saveGoal(goal) }
-    fun saveGoalContribution(contribution: GoalContributionEntity) = viewModelScope.launch { repository.saveGoalContribution(contribution) }
+    fun saveGoalContribution(contribution: GoalContributionEntity, goal: SavingsGoalEntity) = viewModelScope.launch { repository.saveGoalContribution(contribution, goal) }
     fun saveTransfer(transfer: FinancialTransferEntity) = viewModelScope.launch { repository.saveTransfer(transfer) }
     fun deleteTransfer(transfer: FinancialTransferEntity) = viewModelScope.launch { repository.deleteTransfer(transfer) }
 

@@ -26,7 +26,7 @@ import com.kevvyh.hibi.data.finance.WalletEntity
 
 @Database(
     entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class],
-    version = 9,
+    version = 11,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
@@ -44,8 +44,22 @@ abstract class HibiDatabase : RoomDatabase() {
                     context.applicationContext,
                     HibiDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { instance = it }
             }
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE `finance_categories` SET `archived` = 1 WHERE `kind` IN ('INCOME', 'EXPENSE', 'BOTH')")
+            }
+        }
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `finance_categories` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `savings_goals` ADD COLUMN `categoryId` TEXT")
+                db.execSQL("ALTER TABLE `goal_contributions` ADD COLUMN `walletId` TEXT")
+            }
+        }
 
         private val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {

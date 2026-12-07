@@ -25,6 +25,8 @@ interface FinanceDao {
     suspend fun findCategory(name: String, kind: String): FinanceCategoryEntity?
 
     @Upsert suspend fun saveCategory(category: FinanceCategoryEntity)
+    @Query("UPDATE finance_categories SET archived = 1 WHERE id = :categoryId")
+    suspend fun archiveCategory(categoryId: String)
 
     @Query("SELECT * FROM financial_movements ORDER BY dateEpochDay DESC, createdAtMillis DESC")
     fun observeMovements(): Flow<List<FinancialMovementEntity>>
@@ -48,4 +50,6 @@ interface FinanceDao {
     @Query("SELECT * FROM goal_contributions ORDER BY dateEpochDay DESC")
     fun observeGoalContributions(): Flow<List<GoalContributionEntity>>
     @Upsert suspend fun saveGoalContribution(contribution: GoalContributionEntity)
+    @Query("SELECT COALESCE(SUM(amountMinor), 0) FROM goal_contributions WHERE goalId = :goalId")
+    suspend fun totalContributions(goalId: String): Long
 }

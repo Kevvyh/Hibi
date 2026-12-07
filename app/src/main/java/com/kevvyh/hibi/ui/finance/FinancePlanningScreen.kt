@@ -17,9 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kevvyh.hibi.data.finance.FinanceBudgetEntity
+import com.kevvyh.hibi.data.finance.FinanceCategoryEntity
 import com.kevvyh.hibi.data.finance.FinanceViewModel
 import com.kevvyh.hibi.data.finance.GoalContributionEntity
 import com.kevvyh.hibi.data.finance.SavingsGoalEntity
+import com.kevvyh.hibi.data.finance.WalletEntity
 import java.time.LocalDate
 import java.util.UUID
 
@@ -30,7 +32,8 @@ fun FinancePlanningScreen(viewModel: FinanceViewModel, contentPadding: PaddingVa
     val contributions by viewModel.goalContributions.collectAsState()
     val movements by viewModel.movements.collectAsState()
     val categories by viewModel.categories.collectAsState()
-    var section by remember { mutableStateOf("Presupuestos") }
+    val wallets by viewModel.wallets.collectAsState()
+    var section by remember { mutableStateOf("Categorías") }
     var showBudgetEditor by remember { mutableStateOf(false) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var contributionGoal by remember { mutableStateOf<SavingsGoalEntity?>(null) }
@@ -41,15 +44,15 @@ fun FinancePlanningScreen(viewModel: FinanceViewModel, contentPadding: PaddingVa
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver a Finanzas") }
             Column(Modifier.weight(1f)) {
-                Text("Planificación", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text("Presupuestos y objetivos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Presupuestos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text("Límites, ahorros y objetivos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(section == "Presupuestos", { section = "Presupuestos" }, label = { Text("Presupuestos") })
-            FilterChip(section == "Objetivos", { section = "Objetivos" }, label = { Text("Objetivos") })
+            FilterChip(section == "Categorías", { section = "Categorías" }, label = { Text("Por categoría") })
+            FilterChip(section == "Objetivos", { section = "Objetivos" }, label = { Text("Ahorros y objetivos") })
         }
-        if (section == "Presupuestos") {
+        if (section == "Categorías") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(monthStart.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.forLanguageTag("es-CL")).replaceFirstChar { it.uppercase() } + " " + monthStart.year,
@@ -78,11 +81,10 @@ fun FinancePlanningScreen(viewModel: FinanceViewModel, contentPadding: PaddingVa
                 }
                 IconButton(onClick = { showGoalEditor = true }) { Icon(Icons.Outlined.Add, "Nuevo objetivo") }
             }
-            val activeGoals = goals.filter { it.state == "ACTIVE" }
-            if (activeGoals.isEmpty()) {
+            if (goals.isEmpty()) {
                 PlanningEmptyCard("Todavía no hay objetivos", "Crea una meta de ahorro o una compra que quieras alcanzar.") { showGoalEditor = true }
             } else LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-                items(activeGoals, key = { it.id }) { goal ->
+                items(goals, key = { it.id }) { goal ->
                     val saved = contributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor }
                     GoalCard(goal, saved, onContribute = { contributionGoal = goal }, onComplete = {
                         viewModel.saveGoal(goal.copy(state = if (saved >= goal.targetAmountMinor) "COMPLETED" else "CANCELLED"))
@@ -91,17 +93,19 @@ fun FinancePlanningScreen(viewModel: FinanceViewModel, contentPadding: PaddingVa
             }
         }
     }
-    if (showBudgetEditor) BudgetEditorDialog(monthBudgets, categories.filter { it.kind == "EXPENSE" || it.kind == "BOTH" }.map { it.name }.distinctBy { it.lowercase() }, { showBudgetEditor = false }) { category, amount ->
+    if (showBudgetEditor) BudgetEditorDialog(monthBudgets, categories.filter { !it.archived && (it.kind == "EXPENSE" || it.kind == "BOTH") }.map { it.name }.distinctBy { it.lowercase() }, { showBudgetEditor = false }) { category, amount ->
         viewModel.saveBudget(FinanceBudgetEntity(UUID.randomUUID().toString(), category, amount, monthStart.toEpochDay(), null, System.currentTimeMillis()))
         showBudgetEditor = false
     }
     if (showGoalEditor) GoalEditorDialog({ showGoalEditor = false }) { name, amount ->
-        viewModel.saveGoal(SavingsGoalEntity(UUID.randomUUID().toString(), name, amount, null, "ACTIVE", System.currentTimeMillis()))
+        val category = FinanceCategoryEntity(UUID.randomUUID().toString(), name, "OBJECTIVE", System.currentTimeMillis())
+        viewModel.saveCategory(category)
+        viewModel.saveGoal(SavingsGoalEntity(UUID.randomUUID().toString(), name, amount, null, "ACTIVE", System.currentTimeMillis(), category.id))
         showGoalEditor = false
     }
-    contributionGoal?.let { goal -> ContributionDialog({ contributionGoal = null }) { amount, note ->
+    contributionGoal?.let { goal -> ContributionDialog(wallets, { contributionGoal = null }) { amount, note, walletId ->
         val saved = contributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor } + amount
-        viewModel.saveGoalContribution(GoalContributionEntity(UUID.randomUUID().toString(), goal.id, amount, LocalDate.now().toEpochDay(), note))
+        viewModel.saveGoalContribution(GoalContributionEntity(UUID.randomUUID().toString(), goal.id, amount, LocalDate.now().toEpochDay(), note, walletId), goal)
         if (saved >= goal.targetAmountMinor) viewModel.saveGoal(goal.copy(state = "COMPLETED"))
         contributionGoal = null
     } }
@@ -131,11 +135,15 @@ private fun GoalCard(goal: SavingsGoalEntity, saved: Long, onContribute: () -> U
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(goal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (goal.state == "COMPLETED") Text("Completado", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            if (goal.state == "CANCELLED") Text("Cancelado", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Text("${formatCLP(saved)} reunidos · meta ${formatCLP(goal.targetAmountMinor)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onContribute) { Text("Registrar aporte") }
-                TextButton(onClick = onComplete) { Text(if (saved >= goal.targetAmountMinor) "Completar" else "Cancelar objetivo") }
+                if (goal.state == "ACTIVE") {
+                    Button(onClick = onContribute) { Text("Aportar desde cuenta") }
+                    TextButton(onClick = onComplete) { Text(if (saved >= goal.targetAmountMinor) "Completar" else "Cancelar") }
+                }
             }
         }
     }
@@ -196,17 +204,23 @@ private fun GoalEditorDialog(onDismiss: () -> Unit, onSave: (String, Long) -> Un
 }
 
 @Composable
-private fun ContributionDialog(onDismiss: () -> Unit, onSave: (Long, String) -> Unit) {
+private fun ContributionDialog(wallets: List<WalletEntity>, onDismiss: () -> Unit, onSave: (Long, String, String) -> Unit) {
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var walletId by remember { mutableStateOf(wallets.firstOrNull()?.id.orEmpty()) }
+    var walletMenu by remember { mutableStateOf(false) }
     val value = amount.filter(Char::isDigit).toLongOrNull()
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Registrar aporte") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("Monto en pesos") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
             OutlinedTextField(note, { note = it }, label = { Text("Nota opcional") }, singleLine = true)
-            Text("El aporte queda separado del saldo y de los gastos de tus cuentas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box {
+                OutlinedButton(onClick = { walletMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Desde: ${wallets.firstOrNull { it.id == walletId }?.name ?: "Elige cuenta"}") }
+                DropdownMenu(walletMenu, { walletMenu = false }) { wallets.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { walletId = item.id; walletMenu = false }) } }
+            }
+            Text("El aporte sale de esta cuenta y se suma al objetivo como un gasto de ahorro.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } },
-        confirmButton = { TextButton(enabled = value != null && value > 0, onClick = { onSave(value!!, note.trim()) }) { Text("Guardar aporte") } },
+        confirmButton = { TextButton(enabled = value != null && value > 0 && walletId.isNotBlank(), onClick = { onSave(value!!, note.trim(), walletId) }) { Text("Guardar aporte") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 

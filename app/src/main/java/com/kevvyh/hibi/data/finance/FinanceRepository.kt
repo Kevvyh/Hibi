@@ -18,23 +18,30 @@ class FinanceRepository(private val dao: FinanceDao, private val database: HibiD
     suspend fun saveWallet(wallet: WalletEntity) = dao.saveWallet(wallet)
     suspend fun archiveWallet(wallet: WalletEntity, archived: Boolean) = dao.setWalletArchived(wallet.id, archived)
 
-    suspend fun saveMovement(movement: FinancialMovementEntity, categoryName: String) {
-        database.withTransaction {
-            val categoryId = if (categoryName.isBlank()) null else {
-                val category = dao.findCategory(categoryName.trim(), movement.kind)
-                    ?: FinanceCategoryEntity(UUID.randomUUID().toString(), categoryName.trim(), movement.kind, System.currentTimeMillis())
-                dao.saveCategory(category)
-                category.id
-            }
-            dao.saveMovement(movement.copy(categoryId = categoryId))
-        }
-    }
+    suspend fun saveMovement(movement: FinancialMovementEntity, name: String) =
+        dao.saveMovement(movement.copy(description = name.trim(), categoryId = null))
+
+    suspend fun archiveCategory(category: FinanceCategoryEntity) = dao.archiveCategory(category.id)
+
+    suspend fun saveCategory(category: FinanceCategoryEntity) = dao.saveCategory(category)
 
     suspend fun deleteMovement(movement: FinancialMovementEntity) = dao.deleteMovement(movement)
     suspend fun saveBudget(budget: FinanceBudgetEntity) = dao.saveBudget(budget)
     suspend fun deleteBudget(budget: FinanceBudgetEntity) = dao.deleteBudget(budget)
     suspend fun saveGoal(goal: SavingsGoalEntity) = dao.saveGoal(goal)
-    suspend fun saveGoalContribution(contribution: GoalContributionEntity) = dao.saveGoalContribution(contribution)
+    suspend fun saveGoalContribution(contribution: GoalContributionEntity, goal: SavingsGoalEntity) {
+        val walletId = contribution.walletId ?: return
+        database.withTransaction {
+            dao.saveGoalContribution(contribution)
+            dao.saveMovement(FinancialMovementEntity(
+                id = UUID.randomUUID().toString(), kind = "EXPENSE", state = "COMPLETED",
+                amountMinor = contribution.amountMinor, walletId = walletId, categoryId = goal.categoryId,
+                description = "Aporte: ${goal.name}", dateEpochDay = contribution.dateEpochDay,
+                note = "", createdAtMillis = System.currentTimeMillis()
+            ))
+            if (dao.totalContributions(goal.id) >= goal.targetAmountMinor) dao.saveGoal(goal.copy(state = "COMPLETED"))
+        }
+    }
     suspend fun saveTransfer(transfer: FinancialTransferEntity) = dao.saveTransfer(transfer)
     suspend fun deleteTransfer(transfer: FinancialTransferEntity) = dao.deleteTransfer(transfer)
 }

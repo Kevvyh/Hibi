@@ -19,7 +19,8 @@ data class FinanceCategoryEntity(
     val name: String,
     /** INCOME, EXPENSE or BOTH */
     val kind: String,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val archived: Boolean = false
 )
 
 @Entity(tableName = "financial_movements", indices = [Index(value = ["walletId", "dateEpochDay"]), Index("categoryId")])
@@ -67,7 +68,8 @@ data class SavingsGoalEntity(
     val targetDateEpochDay: Long?,
     /** ACTIVE, COMPLETED or CANCELLED */
     val state: String,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val categoryId: String? = null
 )
 
 @Entity(tableName = "goal_contributions", indices = [Index("goalId"), Index("dateEpochDay")])
@@ -76,5 +78,6 @@ data class GoalContributionEntity(
     val goalId: String,
     val amountMinor: Long,
     val dateEpochDay: Long,
-    val note: String = ""
+    val note: String = "",
+    val walletId: String? = null
 )
