@@ -62,7 +62,12 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
     var editorSubject by remember { mutableStateOf<SubjectEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<SubjectEntity?>(null) }
-    var evaluationSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+    var selectedSubject by remember { mutableStateOf<SubjectEntity?>(null) }
+
+    selectedSubject?.let { subject ->
+        SubjectDetailScreen(subject, viewModel, contentPadding) { selectedSubject = null }
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 22.dp, vertical = 24.dp),
@@ -88,7 +93,7 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
                         subject = subject,
                         onEdit = { editorSubject = subject; showEditor = true },
                         onDelete = { deleteCandidate = subject },
-                        onEvaluations = { evaluationSubject = subject }
+                        onOpen = { selectedSubject = subject }
                     )
                 }
             }
@@ -99,7 +104,7 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
         SubjectEditorDialog(
             subject = editorSubject,
             onDismiss = { showEditor = false },
-            onSave = { viewModel.saveSubject(it); showEditor = false }
+            onSave = { viewModel.saveSubject(it); selectedSubject = it; showEditor = false }
         )
     }
     deleteCandidate?.let { subject ->
@@ -111,13 +116,6 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
                 TextButton(onClick = { viewModel.deleteSubject(subject); deleteCandidate = null }) { Text("Eliminar") }
             },
             dismissButton = { TextButton(onClick = { deleteCandidate = null }) { Text("Cancelar") } }
-        )
-    }
-    evaluationSubject?.let { subject ->
-        EvaluationManagerDialog(
-            subject = subject,
-            viewModel = viewModel,
-            onDismiss = { evaluationSubject = null }
         )
     }
 }
@@ -140,7 +138,7 @@ private fun EmptyUniversityState() {
 }
 
 @Composable
-private fun SubjectCard(subject: SubjectEntity, onEdit: () -> Unit, onDelete: () -> Unit, onEvaluations: () -> Unit) {
+private fun SubjectCard(subject: SubjectEntity, onEdit: () -> Unit, onDelete: () -> Unit, onOpen: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -149,13 +147,15 @@ private fun SubjectCard(subject: SubjectEntity, onEdit: () -> Unit, onDelete: ()
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) {
+                        Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     if (subject.semesterLabel.isNotBlank()) {
                         Text(subject.semesterLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Editar ${subject.name}") }
-                IconButton(onClick = onEvaluations) { Icon(Icons.Outlined.Assessment, contentDescription = "Evaluaciones de ${subject.name}") }
+                IconButton(onClick = onOpen) { Icon(Icons.Outlined.Assessment, contentDescription = "Abrir ${subject.name}") }
                 IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar ${subject.name}") }
             }
             Spacer(Modifier.height(8.dp))
@@ -169,7 +169,7 @@ private fun SubjectCard(subject: SubjectEntity, onEdit: () -> Unit, onDelete: ()
                 else -> "Asistencia ${formatPercent(subject.attendanceCurrentPercent)} · mínimo ${formatPercent(subject.attendanceRequiredPercent)}"
             }
             Text(attendance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onEvaluations) { Text("Evaluaciones y notas") }
+            TextButton(onClick = onOpen) { Text("Ver asignatura") }
         }
     }
 }

@@ -12,15 +12,6 @@ data class AssessmentComponent(
     val name: String,
     val weightPercent: Double,
     val isGroup: Boolean,
+    val grade: Double?,
     val createdAtMillis: Long
-)
-
-@Entity(tableName = "grade_attempts", indices = [Index("componentId")])
-data class GradeAttempt(
-    @PrimaryKey val id: String,
-    val componentId: String,
-    val grade: Double,
-    val recordedAtMillis: Long,
-    val note: String = "",
-    val selectedAsCurrent: Boolean = false
 )

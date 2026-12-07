@@ -1,18 +1,22 @@
 package com.kevvyh.lifeos.ui.university
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -26,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,156 +40,140 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.kevvyh.lifeos.data.university.AssessmentComponent
-import com.kevvyh.lifeos.data.university.GradeAttempt
 import com.kevvyh.lifeos.data.university.SubjectEntity
 import com.kevvyh.lifeos.data.university.UniversityViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 private data class ComponentRow(val component: AssessmentComponent, val depth: Int)
 
 @Composable
-fun EvaluationManagerDialog(subject: SubjectEntity, viewModel: UniversityViewModel, onDismiss: () -> Unit) {
+fun SubjectDetailScreen(
+    subject: SubjectEntity,
+    viewModel: UniversityViewModel,
+    contentPadding: PaddingValues,
+    onBack: () -> Unit
+) {
     val components by remember(subject.id) { viewModel.observeComponents(subject.id) }.collectAsState(emptyList())
-    val componentIds = remember(components) { components.map { it.id } }
-    val attempts by remember(componentIds) { viewModel.observeAttempts(componentIds) }.collectAsState(emptyList())
-    var editingComponent by remember { mutableStateOf<AssessmentComponent?>(null) }
-    var creatingComponent by remember { mutableStateOf(false) }
-    var gradeTarget by remember { mutableStateOf<AssessmentComponent?>(null) }
-    var editingAttempt by remember { mutableStateOf<GradeAttempt?>(null) }
-    var deletingComponent by remember { mutableStateOf<AssessmentComponent?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var editorComponent by remember { mutableStateOf<AssessmentComponent?>(null) }
+    var deleteTarget by remember { mutableStateOf<AssessmentComponent?>(null) }
     val hierarchy = remember(components) {
         val byParent = components.groupBy { it.parentId }
         buildList {
-            fun addChildren(parent: String?, depth: Int) {
-                byParent[parent].orEmpty().forEach { component ->
+            fun append(parentId: String?, depth: Int) {
+                byParent[parentId].orEmpty().forEach { component ->
                     add(ComponentRow(component, depth))
-                    if (component.isGroup) addChildren(component.id, depth + 1)
+                    if (component.isGroup) append(component.id, depth + 1)
                 }
             }
-            addChildren(null, 0)
+            append(null, 0)
+        }
+    }
+    val average = remember(components) { weightedAverage(components, null) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a asignaturas") }
+            Text("Mis asignaturas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(subject.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("PROMEDIO ACTUAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(average?.let { formatGrade(it, subject) } ?: "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = average?.let { gradeColor(it, subject) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Aprobación ${formatGrade(subject.passingGrade, subject)}  ·  Eximición ${formatGrade(subject.exemptionGrade, subject)}", style = MaterialTheme.typography.bodyMedium)
+                val attendance = if (subject.attendanceRequiredPercent == null) "Sin mínimo de asistencia" else {
+                    val current = subject.attendanceCurrentPercent?.let { " · actual ${percentLabel(it)}" } ?: " · actual pendiente"
+                    "Mínimo ${percentLabel(subject.attendanceRequiredPercent)}$current"
+                }
+                Text(attendance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("Evaluaciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Las notas pendientes no se cuentan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = { editorComponent = null; showEditor = true }) {
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Text(" Agregar")
+            }
+        }
+        if (hierarchy.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Text("Agrega una prueba o un grupo para organizar tus ponderaciones.", Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(hierarchy, key = { it.component.id }) { row ->
+                    ComponentLine(
+                        row = row,
+                        subject = subject,
+                        displayedGrade = row.component.grade ?: if (row.component.isGroup) weightedAverage(components, row.component.id) else null,
+                        onEdit = { editorComponent = row.component; showEditor = true },
+                        onDelete = { deleteTarget = row.component }
+                    )
+                }
+            }
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text(subject.name, fontWeight = FontWeight.SemiBold) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 610.dp)) {
-                Text("Evaluaciones · cada porcentaje se aplica dentro de su grupo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.padding(vertical = 4.dp))
-                Button(onClick = { editingComponent = null; creatingComponent = true }) {
-                    Icon(Icons.Outlined.Add, contentDescription = null)
-                    Text(" Nueva evaluación o grupo")
-                }
-                if (hierarchy.isEmpty()) {
-                    Text("Aún no hay evaluaciones. Puedes agregar notas directas o crear un grupo, como Controles.", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(hierarchy, key = { it.component.id }) { row ->
-                            val component = row.component
-                            val componentAttempts = attempts.filter { it.componentId == component.id }.sortedByDescending { it.recordedAtMillis }
-                            ComponentCard(
-                                row = row,
-                                attempts = componentAttempts,
-                                onAddGrade = { gradeTarget = component; editingAttempt = null },
-                                onEdit = { editingComponent = component; creatingComponent = true },
-                                onDelete = { deletingComponent = component },
-                                onEditAttempt = { gradeTarget = component; editingAttempt = it },
-                                onDeleteAttempt = viewModel::deleteAttempt,
-                                onSelectAttempt = { viewModel.saveAttempt(it.copy(selectedAsCurrent = true)) }
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } }
-    )
-
-    if (creatingComponent) {
+    if (showEditor) {
         ComponentEditorDialog(
-            current = editingComponent,
-            groups = components.filter { it.isGroup && it.id != editingComponent?.id },
+            current = editorComponent,
+            groups = components.filter { it.isGroup && it.id != editorComponent?.id },
             existing = components,
             subject = subject,
-            onDismiss = { creatingComponent = false },
-            onSave = { viewModel.saveComponent(it); creatingComponent = false }
+            onDismiss = { showEditor = false },
+            onSave = { viewModel.saveComponent(it); showEditor = false }
         )
     }
-    gradeTarget?.let { component ->
-        AttemptEditorDialog(
-            component = component,
-            current = editingAttempt,
-            makeCurrentByDefault = attempts.none { it.componentId == component.id && it.selectedAsCurrent },
-            onDismiss = { gradeTarget = null; editingAttempt = null },
-            onSave = { viewModel.saveAttempt(it); gradeTarget = null; editingAttempt = null }
-        )
-    }
-    deletingComponent?.let { component ->
+    deleteTarget?.let { component ->
         AlertDialog(
-            onDismissRequest = { deletingComponent = null },
-            title = { Text("Eliminar componente") },
-            text = { Text("Se eliminará ${component.name}, sus componentes y sus intentos de nota.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteComponent(component.id); deletingComponent = null }) { Text("Eliminar") }
-            },
-            dismissButton = { TextButton(onClick = { deletingComponent = null }) { Text("Cancelar") } }
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Eliminar evaluación") },
+            text = { Text("Se eliminará ${component.name} y su contenido.") },
+            confirmButton = { TextButton(onClick = { viewModel.deleteComponent(component.id); deleteTarget = null }) { Text("Eliminar") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } }
         )
     }
 }
 
 @Composable
-private fun ComponentCard(
-    row: ComponentRow,
-    attempts: List<GradeAttempt>,
-    onAddGrade: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    onEditAttempt: (GradeAttempt) -> Unit,
-    onDeleteAttempt: (GradeAttempt) -> Unit,
-    onSelectAttempt: (GradeAttempt) -> Unit
-) {
-    val component = row.component
+private fun ComponentLine(row: ComponentRow, subject: SubjectEntity, displayedGrade: Double?, onEdit: () -> Unit, onDelete: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(start = (row.depth * 12).dp),
+        modifier = Modifier.fillMaxWidth().padding(start = (row.depth * 14).dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(component.name, fontWeight = FontWeight.SemiBold)
-                    Text("${if (component.isGroup) "Grupo" else "Evaluación directa"} · ${fmt(component.weightPercent)}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (!component.isGroup) {
-                    IconButton(onClick = onAddGrade) { Icon(Icons.Outlined.Add, contentDescription = "Agregar intento") }
-                }
-                IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Editar ${component.name}") }
-                IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar ${component.name}") }
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 9.dp, end = 6.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 4.dp)) {
+                Text(row.component.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                Text("${if (row.component.isGroup) "Grupo" else "Ponderación"} · ${percentLabel(row.component.weightPercent)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!component.isGroup && attempts.isEmpty()) {
-                Text("Sin nota registrada", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (!component.isGroup) attempts.forEach { attempt ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = attempt.selectedAsCurrent, onClick = { onSelectAttempt(attempt.copy(selectedAsCurrent = true)) })
-                    Column(Modifier.weight(1f)) {
-                        Text("${fmt(attempt.grade)}${if (attempt.selectedAsCurrent) " · cuenta" else ""}", fontWeight = if (attempt.selectedAsCurrent) FontWeight.SemiBold else FontWeight.Normal)
-                        Text(dateText(attempt.recordedAtMillis) + if (attempt.note.isBlank()) "" else " · ${attempt.note}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { onEditAttempt(attempt) }) { Icon(Icons.Outlined.Edit, contentDescription = "Corregir nota") }
-                    IconButton(onClick = { onDeleteAttempt(attempt) }) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Borrar intento") }
-                }
-            }
+            Text(displayedGrade?.let { formatGrade(it, subject) } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = displayedGrade?.let { gradeColor(it, subject) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(2.dp))
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Editar ${row.component.name}") }
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar ${row.component.name}") }
         }
     }
 }
@@ -200,67 +187,57 @@ private fun ComponentEditorDialog(
     var weight by remember(current?.id) { mutableStateOf(current?.weightPercent?.toString().orEmpty()) }
     var isGroup by remember(current?.id) { mutableStateOf(current?.isGroup ?: false) }
     var parentId by remember(current?.id) { mutableStateOf(current?.parentId) }
+    var grade by remember(current?.id) { mutableStateOf(current?.grade?.toString().orEmpty()) }
     var parentMenu by remember { mutableStateOf(false) }
     val weightValue = decimal(weight)
+    val gradeValue = if (grade.isBlank()) null else decimal(grade)
     val siblingWeight = existing.filter { it.parentId == parentId && it.id != current?.id }.sumOf { it.weightPercent }
-    val valid = name.isNotBlank() && weightValue != null && weightValue in 0.0..100.0 && siblingWeight + (weightValue ?: 0.0) <= 100.0001 && (parentId == null || groups.any { it.id == parentId })
+    val valid = name.isNotBlank() && weightValue != null && weightValue in 0.0..100.0 && siblingWeight + (weightValue ?: 0.0) <= 100.0001 &&
+        (grade.isBlank() || gradeValue?.let { it in 1.0..7.0 } == true) && (parentId == null || groups.any { it.id == parentId })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (current == null) "Nuevo componente" else "Editar componente") },
+        title = { Text(if (current == null) "Nueva evaluación" else "Editar evaluación") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true)
-                OutlinedTextField(weight, { weight = it }, label = { Text("Porcentaje dentro del grupo") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Nombre o número de prueba") }, singleLine = true)
+                OutlinedTextField(weight, { weight = it }, label = { Text("Porcentaje") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = !isGroup, onClick = { isGroup = false }); Text("Directa")
-                    RadioButton(selected = isGroup, onClick = { isGroup = true }); Text("Grupo")
+                    TextButton(onClick = { isGroup = false }) { Text(if (!isGroup) "● Directa" else "Directa") }
+                    TextButton(onClick = { isGroup = true }) { Text(if (isGroup) "● Grupo" else "Grupo") }
                 }
-                TextButton(onClick = { parentMenu = true }) { Text("Dentro de: ${groups.firstOrNull { it.id == parentId }?.name ?: "Asignatura"}") }
-                DropdownMenu(expanded = parentMenu, onDismissRequest = { parentMenu = false }) {
-                    DropdownMenuItem(text = { Text("Asignatura") }, onClick = { parentId = null; parentMenu = false })
-                    groups.filter { group -> current == null || !isDescendant(group.id, current.id, existing) }.forEach { group ->
-                        DropdownMenuItem(text = { Text(group.name) }, onClick = { parentId = group.id; parentMenu = false })
+                if (groups.isNotEmpty()) {
+                    TextButton(onClick = { parentMenu = true }) { Text("Dentro de: ${groups.firstOrNull { it.id == parentId }?.name ?: "Asignatura"}") }
+                    DropdownMenu(expanded = parentMenu, onDismissRequest = { parentMenu = false }) {
+                        DropdownMenuItem(text = { Text("Asignatura") }, onClick = { parentId = null; parentMenu = false })
+                        groups.filter { current == null || !isDescendant(it.id, current.id, existing) }.forEach { group ->
+                            DropdownMenuItem(text = { Text(group.name) }, onClick = { parentId = group.id; parentMenu = false })
+                        }
                     }
                 }
-                Text("Los componentes hermanos no pueden superar el 100%. Las notas aceptan 1,0 a 7,0.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!isGroup) {
+                    OutlinedTextField(grade, { grade = it }, label = { Text("Nota (opcional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                }
+                Text("Puedes guardar la evaluación antes de tener la nota. Las ponderaciones hermanas no pueden superar el 100%.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(enabled = valid, onClick = {
-                val id = current?.id ?: UUID.randomUUID().toString()
-                onSave(AssessmentComponent(id, subject.id, parentId, name.trim(), weightValue!!, isGroup, current?.createdAtMillis ?: System.currentTimeMillis()))
+                val componentId = current?.id ?: UUID.randomUUID().toString()
+                onSave(AssessmentComponent(componentId, subject.id, parentId, name.trim(), weightValue!!, isGroup, if (isGroup) null else gradeValue, current?.createdAtMillis ?: System.currentTimeMillis()))
             }) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
 
-@Composable
-private fun AttemptEditorDialog(component: AssessmentComponent, current: GradeAttempt?, makeCurrentByDefault: Boolean, onDismiss: () -> Unit, onSave: (GradeAttempt) -> Unit) {
-    var grade by remember(current?.id) { mutableStateOf(current?.grade?.toString().orEmpty()) }
-    var note by remember(current?.id) { mutableStateOf(current?.note.orEmpty()) }
-    var selected by remember(current?.id) { mutableStateOf(current?.selectedAsCurrent ?: makeCurrentByDefault) }
-    val value = decimal(grade)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (current == null) "Agregar nota · ${component.name}" else "Corregir intento") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(grade, { grade = it }, label = { Text("Nota (1,0 a 7,0)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text("Comentario opcional") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selected, onClick = { selected = !selected })
-                    Text("Este intento cuenta actualmente")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = value?.let { it in 1.0..7.0 } == true, onClick = {
-                onSave(GradeAttempt(current?.id ?: UUID.randomUUID().toString(), component.id, value!!, current?.recordedAtMillis ?: System.currentTimeMillis(), note.trim(), selected))
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
+private fun weightedAverage(components: List<AssessmentComponent>, parentId: String?): Double? {
+    val grades = components.asSequence().filter { it.parentId == parentId }.mapNotNull { component ->
+        val grade = if (component.isGroup) weightedAverage(components, component.id) else component.grade
+        grade?.let { component.weightPercent to it }
+    }.toList()
+    val totalWeight = grades.sumOf { it.first }
+    if (totalWeight <= 0.0) return null
+    return grades.sumOf { (weight, grade) -> weight * grade } / totalWeight
 }
 
 private fun isDescendant(candidateId: String, ancestorId: String, components: List<AssessmentComponent>): Boolean {
@@ -274,5 +251,17 @@ private fun isDescendant(candidateId: String, ancestorId: String, components: Li
 }
 
 private fun decimal(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
-private fun fmt(value: Double): String = String.format(Locale.forLanguageTag("es-CL"), "%.1f", value)
-private fun dateText(value: Long): String = SimpleDateFormat("dd/MM/yy HH:mm", Locale.forLanguageTag("es-CL")).format(Date(value))
+private fun formatGrade(value: Double, subject: SubjectEntity): String {
+    val rounded = roundedGrade(value, subject)
+    return String.format(Locale.forLanguageTag("es-CL"), "%." + subject.decimalPlaces + "f", rounded.toDouble())
+}
+private fun roundedGrade(value: Double, subject: SubjectEntity): BigDecimal {
+    val mode = when (subject.roundingMode) {
+        "HALF_EVEN" -> RoundingMode.HALF_EVEN
+        "DOWN" -> RoundingMode.DOWN
+        else -> RoundingMode.HALF_UP
+    }
+    return BigDecimal.valueOf(value).setScale(subject.decimalPlaces, mode)
+}
+private fun percentLabel(value: Double): String = String.format(Locale.forLanguageTag("es-CL"), "%.1f%%", value)
+private fun gradeColor(value: Double, subject: SubjectEntity): Color = if (roundedGrade(value, subject).toDouble() <= 3.9) Color(0xFFFF6B6B) else Color(0xFF71D69A)

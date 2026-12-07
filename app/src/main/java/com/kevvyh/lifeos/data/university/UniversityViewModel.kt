@@ -28,18 +28,8 @@ class UniversityViewModel(private val repository: UniversityRepository) : ViewMo
 
     fun observeComponents(subjectId: String) = repository.observeComponents(subjectId)
 
-    fun observeAttempts(componentIds: List<String>) = repository.observeAttempts(componentIds)
-
     fun saveComponent(component: AssessmentComponent) {
         viewModelScope.launch { repository.saveComponent(component) }
-    }
-
-    fun saveAttempt(attempt: GradeAttempt) {
-        viewModelScope.launch { repository.saveAttempt(attempt) }
-    }
-
-    fun deleteAttempt(attempt: GradeAttempt) {
-        viewModelScope.launch { repository.deleteAttempt(attempt) }
     }
 
     fun deleteComponent(componentId: String) {

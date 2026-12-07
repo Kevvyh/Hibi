@@ -20,7 +20,6 @@ erDiagram
     ASIGNATURA ||--|| CONDICIONES_ASIGNATURA : configura
     ASIGNATURA ||--o{ COMPONENTE_EVALUACION : incluye
     COMPONENTE_EVALUACION ||--o{ COMPONENTE_EVALUACION : agrupa
-    COMPONENTE_EVALUACION ||--o{ CALIFICACION : recibe
     BILLETERA ||--o{ MOVIMIENTO_FINANCIERO : registra
     BILLETERA ||--o{ TRASPASO : origen
     BILLETERA ||--o{ TRASPASO : destino
@@ -45,10 +44,9 @@ erDiagram
 - **Semestre:** `id`, nombre, fechaInicio, fechaFin, estado.
 - **Asignatura:** `id`, `semestreId`, nombre, código opcional, docente opcional, color opcional, estado.
 - **CondicionesAsignatura:** `id`, `asignaturaId` único y obligatorio, notaAprobacion, notaEximicion, asistenciaMinima opcional, porcentajeAsistenciaActual opcional (ingresado manualmente), precisiónDecimal y reglaRedondeo configurables por asignatura.
-- **ComponenteEvaluacion:** `id`, `asignaturaId`, `parentId` opcional, tipo (directa/grupo), nombre, pesoRelativo, fecha opcional, estado.
-- **Calificacion:** `id`, `componenteEvaluacionId`, nota, fechaRegistro, comentario opcional, seleccionadaVigente opcional. Cada evaluación puede tener varios intentos. Por defecto cuenta el intento más reciente; el usuario puede elegir otro intento como vigente. Cada intento se puede editar o borrar si se ingresó incorrectamente.
+- **ComponenteEvaluacion:** `id`, `asignaturaId`, `parentId` opcional, tipo (directa/grupo), nombre, pesoRelativo, fecha opcional, nota actual opcional.
 
-Los componentes forman un árbol. Un componente de tipo grupo puede contener evaluaciones y otros grupos; su peso expresa cuánto aporta al padre. Una evaluación directa es una hoja calificable. Así se combinan notas directas con categorías como “controles”, cuyos componentes se promedian dentro del peso del grupo. Los pesos de componentes hermanos no pueden superar 100%. Una hoja pendiente no equivale a nota cero. El promedio usa la nota seleccionada de cada hoja; si no hay selección manual, usa la más reciente. El usuario puede editar o borrar intentos erróneos. El redondeo y la precisión se leen desde la configuración de la asignatura. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
+Los componentes forman un árbol. Un componente de tipo grupo puede contener evaluaciones y otros grupos; su peso expresa cuánto aporta al padre. Una evaluación directa es una hoja calificable y admite una nota opcional. Al corregirla se reemplaza la nota vigente; no se conserva un historial de intentos. Así se combinan notas directas con categorías como “controles”, cuyos componentes se promedian dentro del peso del grupo. Los pesos de componentes hermanos no pueden superar 100%. Una hoja pendiente no equivale a nota cero ni participa en el promedio. El promedio se pondera con las notas disponibles y normaliza por el peso evaluado. El redondeo y la precisión se leen desde la configuración de la asignatura. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
 
 ### Finanzas
 
@@ -117,7 +115,7 @@ Las tareas, eventos y rutinas admiten una serie semanal activa sin fecha final. 
 3. **Cerrado:** el usuario puede crear tantas billeteras/cuentas como necesite; los traspasos se modelan por separado.
 4. **Cerrado:** registro diario Sí/No; un Sí abre el registro breve en el módulo que corresponda y enlaza ese registro.
 5. **Cerrado:** repetición semanal sin fecha de término hasta que el usuario la edite o desactive; se conserva el historial anterior.
-6. **Cerrado:** cada evaluación conserva los intentos; el más reciente cuenta por defecto, el usuario puede elegir cuál queda vigente y editar o borrar un intento equivocado.
+6. **Cerrado:** cada evaluación directa guarda una sola nota vigente, opcional. Editar la nota reemplaza la anterior; una evaluación pendiente no participa en el promedio.
 7. **Pendiente:** estrategia de archivo lógico y formato/ubicación de exportación y restauración.
 8. **Cerrado:** la asistencia se ingresa como porcentaje actual manual por asignatura; no se registran clases individuales.
 
