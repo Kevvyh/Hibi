@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.kevvyh.lifeos.data.university.AssessmentComponent
+import com.kevvyh.lifeos.data.university.GradeAttempt
 import com.kevvyh.lifeos.data.university.SubjectEntity
 import com.kevvyh.lifeos.data.university.UniversityDao
 
 @Database(
-    entities = [SubjectEntity::class],
-    version = 1,
+    entities = [SubjectEntity::class, AssessmentComponent::class, GradeAttempt::class],
+    version = 2,
     exportSchema = true
 )
 abstract class LifeOsDatabase : RoomDatabase() {
@@ -25,7 +29,17 @@ abstract class LifeOsDatabase : RoomDatabase() {
                     context.applicationContext,
                     LifeOsDatabase::class.java,
                     "lifeos.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `assessment_components` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `parentId` TEXT, `name` TEXT NOT NULL, `weightPercent` REAL NOT NULL, `isGroup` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_assessment_components_subjectId` ON `assessment_components` (`subjectId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_assessment_components_parentId` ON `assessment_components` (`parentId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `grade_attempts` (`id` TEXT NOT NULL, `componentId` TEXT NOT NULL, `grade` REAL NOT NULL, `recordedAtMillis` INTEGER NOT NULL, `note` TEXT NOT NULL, `selectedAsCurrent` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_grade_attempts_componentId` ON `grade_attempts` (`componentId`)")
+            }
+        }
     }
 }

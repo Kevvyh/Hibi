@@ -148,9 +148,6 @@ private fun LifeOsApp(universityViewModel: UniversityViewModel) {
                     3 -> ModuleScreen(contentPadding, "Organización", "Tareas, calendario y recordatorios.")
                     else -> ModuleScreen(contentPadding, "Progreso físico", "Rutinas, sesiones y medidas.")
                 }
-                if (destinationIndex == 0) {
-                    UniversityScreen(universityViewModel, contentPadding)
-                }
             }
         }
     }
