@@ -1,4 +1,4 @@
-# LifeOS — Requisitos del producto
+# Hibi — Requisitos del producto
 
 **Estado:** borrador para revisión  
 **Versión objetivo:** primera versión funcional (V0.1)  
@@ -7,7 +7,7 @@
 
 ## 1. Propósito
 
-LifeOS reúne en un solo lugar la organización académica, las finanzas personales, las actividades diarias y el progreso físico. Busca ayudar a recordar compromisos y mantener un registro práctico, sin exigir formularios largos ni conexión a Internet.
+Hibi reúne en un solo lugar la organización académica, las finanzas personales, las actividades diarias y el progreso físico. Busca ayudar a recordar compromisos y mantener un registro práctico, sin exigir formularios largos ni conexión a Internet.
 
 ## 2. Personas y contexto de uso
 

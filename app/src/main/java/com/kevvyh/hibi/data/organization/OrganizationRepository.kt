@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.data.organization
+package com.kevvyh.hibi.data.organization
 
 class OrganizationRepository(private val dao: OrganizationDao) {
     val tasks = dao.observeTasks()

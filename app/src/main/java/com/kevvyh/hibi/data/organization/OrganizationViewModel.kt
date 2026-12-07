@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.data.organization
+package com.kevvyh.hibi.data.organization
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider

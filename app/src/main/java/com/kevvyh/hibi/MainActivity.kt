@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos
+package com.kevvyh.hibi
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,16 +53,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
-import com.kevvyh.lifeos.data.LifeOsDatabase
-import com.kevvyh.lifeos.data.organization.OrganizationRepository
-import com.kevvyh.lifeos.data.organization.OrganizationViewModel
-import com.kevvyh.lifeos.data.university.UniversityRepository
-import com.kevvyh.lifeos.data.university.UniversityViewModel
-import com.kevvyh.lifeos.ui.theme.LifeOsInk
-import com.kevvyh.lifeos.ui.theme.LifeOsSky
-import com.kevvyh.lifeos.ui.theme.LifeOsTheme
-import com.kevvyh.lifeos.ui.university.UniversityScreen
-import com.kevvyh.lifeos.ui.organization.OrganizationScreen
+import com.kevvyh.hibi.data.HibiDatabase
+import com.kevvyh.hibi.data.organization.OrganizationRepository
+import com.kevvyh.hibi.data.organization.OrganizationViewModel
+import com.kevvyh.hibi.data.university.UniversityRepository
+import com.kevvyh.hibi.data.university.UniversityViewModel
+import com.kevvyh.hibi.ui.theme.HibiInk
+import com.kevvyh.hibi.ui.theme.HibiSky
+import com.kevvyh.hibi.ui.theme.HibiTheme
+import com.kevvyh.hibi.ui.university.UniversityScreen
+import com.kevvyh.hibi.ui.organization.OrganizationScreen
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val database = LifeOsDatabase.getInstance(applicationContext)
+        val database = HibiDatabase.getInstance(applicationContext)
         universityViewModel = ViewModelProvider(
             this,
             UniversityViewModel.Factory(UniversityRepository(database.universityDao()))
@@ -83,8 +83,8 @@ class MainActivity : ComponentActivity() {
         )[OrganizationViewModel::class.java]
 
         setContent {
-            LifeOsTheme {
-                LifeOsApp(universityViewModel, organizationViewModel)
+            HibiTheme {
+                HibiApp(universityViewModel, organizationViewModel)
             }
         }
     }
@@ -105,7 +105,7 @@ private val destinations = listOf(
 )
 
 @Composable
-private fun LifeOsApp(universityViewModel: UniversityViewModel, organizationViewModel: OrganizationViewModel) {
+private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewModel: OrganizationViewModel) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(2) }
     val blurRadius = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
@@ -132,11 +132,11 @@ private fun LifeOsApp(universityViewModel: UniversityViewModel, organizationView
                         icon = { Icon(destination.icon, contentDescription = destination.label) },
                         label = { Text(destination.label) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = if (today) LifeOsInk else colors.onSecondaryContainer,
-                            selectedTextColor = if (today) LifeOsSky else colors.secondary,
-                            indicatorColor = if (today) LifeOsSky else colors.secondaryContainer,
-                            unselectedIconColor = if (today) LifeOsSky else colors.onSurfaceVariant,
-                            unselectedTextColor = if (today) LifeOsSky else colors.onSurfaceVariant
+                            selectedIconColor = if (today) HibiInk else colors.onSecondaryContainer,
+                            selectedTextColor = if (today) HibiSky else colors.secondary,
+                            indicatorColor = if (today) HibiSky else colors.secondaryContainer,
+                            unselectedIconColor = if (today) HibiSky else colors.onSurfaceVariant,
+                            unselectedTextColor = if (today) HibiSky else colors.onSurfaceVariant
                         )
                     )
                 }
@@ -146,7 +146,7 @@ private fun LifeOsApp(universityViewModel: UniversityViewModel, organizationView
         AnimatedContent(
             targetState = selectedIndex,
             transitionSpec = { fadeIn(tween(210)) togetherWith fadeOut(tween(160)) },
-            label = "lifeos-tab-transition"
+            label = "hibi-tab-transition"
         ) { destinationIndex ->
             Box(Modifier.blur(blurRadius.value.dp)) {
                 when (destinationIndex) {

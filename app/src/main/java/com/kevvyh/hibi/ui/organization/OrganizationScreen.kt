@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.ui.organization
+package com.kevvyh.hibi.ui.organization
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,10 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.kevvyh.lifeos.data.organization.EventEntity
-import com.kevvyh.lifeos.data.organization.OrganizationViewModel
-import com.kevvyh.lifeos.data.organization.TaskEntity
-import com.kevvyh.lifeos.data.organization.TaskOccurrenceEntity
+import com.kevvyh.hibi.data.organization.EventEntity
+import com.kevvyh.hibi.data.organization.OrganizationViewModel
+import com.kevvyh.hibi.data.organization.TaskEntity
+import com.kevvyh.hibi.data.organization.TaskOccurrenceEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime

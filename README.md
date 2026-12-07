@@ -1,10 +1,12 @@
-# LifeOS
+# Hibi
 
-LifeOS es una aplicación Android local-first para reunir universidad, finanzas, organización y progreso físico en un panel personal. La primera versión se construye en Kotlin y Jetpack Compose, con datos locales mediante Room/SQLite.
+Hibi es una aplicación Android local-first para reunir universidad, finanzas, organización y progreso físico en un panel personal. La primera versión se construye en Kotlin y Jetpack Compose, con datos locales mediante Room/SQLite.
 
 ## Estado
 
 La base Android incluye el tema oscuro, navegación con Hoy al centro y transición celeste. Universidad permite guardar asignaturas, evaluaciones directas, notas vigentes, examen de aprobación y calcular promedios/notas necesarias. Organización permite guardar tareas y eventos, repetirlos semanalmente y conservar el historial de tareas completadas. Finanzas y progreso físico siguen en desarrollo. Los requisitos, modelo y arquitectura están en `docs/`.
+
+El identificador Android de la instalación y el archivo SQLite se mantienen internamente para que la actualización conserve los datos locales existentes; el nombre visible de la app y los paquetes Kotlin ahora son Hibi.
 
 ## Abrir y compilar
 

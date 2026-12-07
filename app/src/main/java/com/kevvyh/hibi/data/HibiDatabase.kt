@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.data
+package com.kevvyh.hibi.data
 
 import android.content.Context
 import androidx.room.Database
@@ -6,32 +6,32 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.kevvyh.lifeos.data.university.AssessmentComponent
-import com.kevvyh.lifeos.data.university.SubjectEntity
-import com.kevvyh.lifeos.data.university.UniversityDao
-import com.kevvyh.lifeos.data.organization.EventEntity
-import com.kevvyh.lifeos.data.organization.OrganizationDao
-import com.kevvyh.lifeos.data.organization.TaskEntity
-import com.kevvyh.lifeos.data.organization.TaskOccurrenceEntity
+import com.kevvyh.hibi.data.university.AssessmentComponent
+import com.kevvyh.hibi.data.university.SubjectEntity
+import com.kevvyh.hibi.data.university.UniversityDao
+import com.kevvyh.hibi.data.organization.EventEntity
+import com.kevvyh.hibi.data.organization.OrganizationDao
+import com.kevvyh.hibi.data.organization.TaskEntity
+import com.kevvyh.hibi.data.organization.TaskOccurrenceEntity
 
 @Database(
     entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class],
     version = 6,
     exportSchema = true
 )
-abstract class LifeOsDatabase : RoomDatabase() {
+abstract class HibiDatabase : RoomDatabase() {
     abstract fun universityDao(): UniversityDao
     abstract fun organizationDao(): OrganizationDao
 
     companion object {
         @Volatile
-        private var instance: LifeOsDatabase? = null
+        private var instance: HibiDatabase? = null
 
-        fun getInstance(context: Context): LifeOsDatabase =
+        fun getInstance(context: Context): HibiDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
-                    LifeOsDatabase::class.java,
+                    HibiDatabase::class.java,
                     "lifeos.db"
                 ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
             }

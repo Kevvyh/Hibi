@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.ui.university
+package com.kevvyh.hibi.ui.university
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,9 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.kevvyh.lifeos.data.university.AssessmentComponent
-import com.kevvyh.lifeos.data.university.SubjectEntity
-import com.kevvyh.lifeos.data.university.UniversityViewModel
+import com.kevvyh.hibi.data.university.AssessmentComponent
+import com.kevvyh.hibi.data.university.SubjectEntity
+import com.kevvyh.hibi.data.university.UniversityViewModel
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale

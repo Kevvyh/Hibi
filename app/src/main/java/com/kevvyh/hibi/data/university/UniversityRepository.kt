@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.data.university
+package com.kevvyh.hibi.data.university
 
 import kotlinx.coroutines.flow.Flow
 

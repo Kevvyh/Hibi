@@ -1,4 +1,4 @@
-# LifeOS — Arquitectura técnica inicial
+# Hibi — Arquitectura técnica inicial
 
 ## Plataforma y herramientas
 

@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.ui.university
+package com.kevvyh.hibi.ui.university
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,8 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import com.kevvyh.lifeos.data.university.SubjectEntity
-import com.kevvyh.lifeos.data.university.UniversityViewModel
+import com.kevvyh.hibi.data.university.SubjectEntity
+import com.kevvyh.hibi.data.university.UniversityViewModel
 import java.util.UUID
 
 private val roundingOptions = listOf(

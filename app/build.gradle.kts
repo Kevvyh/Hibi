@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.kevvyh.lifeos"
+    namespace = "com.kevvyh.hibi"
     compileSdk = 37
 
     defaultConfig {

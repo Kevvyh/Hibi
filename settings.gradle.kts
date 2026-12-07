@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LifeOS"
+rootProject.name = "Hibi"
 include(":app")

@@ -28,13 +28,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'La compilación falló.' }
 
     & $adb -s $deviceId install -r $apk
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar LifeOS en el Honor.' }
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar Hibi en el Honor.' }
 
     & $adb -s $deviceId shell am force-stop com.kevvyh.lifeos
-    & $adb -s $deviceId shell am start -n com.kevvyh.lifeos/.MainActivity
-    if ($LASTEXITCODE -ne 0) { throw 'La instalación terminó, pero no se pudo abrir LifeOS.' }
+    & $adb -s $deviceId shell am start -n com.kevvyh.lifeos/com.kevvyh.hibi.MainActivity
+    if ($LASTEXITCODE -ne 0) { throw 'La instalación terminó, pero no se pudo abrir Hibi.' }
 
-    Write-Host "LifeOS quedó abierta en el Honor ($deviceId)."
+    Write-Host "Hibi quedó abierta en el Honor ($deviceId)."
 }
 finally {
     Pop-Location

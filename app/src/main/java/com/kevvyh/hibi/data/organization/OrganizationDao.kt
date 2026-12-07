@@ -1,4 +1,4 @@
-package com.kevvyh.lifeos.data.organization
+package com.kevvyh.hibi.data.organization
 
 import androidx.room.Dao
 import androidx.room.Delete

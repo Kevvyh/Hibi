@@ -1,4 +1,4 @@
-# LifeOS — Modelo de datos inicial
+# Hibi — Modelo de datos inicial
 
 **Estado:** propuesta para revisión  
 **Persistencia prevista:** Room sobre SQLite  

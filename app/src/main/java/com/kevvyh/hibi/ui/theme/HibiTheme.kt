@@ -1,15 +1,15 @@
-package com.kevvyh.lifeos.ui.theme
+package com.kevvyh.hibi.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val LifeOsSky = Color(0xFFA9DBF4)
-val LifeOsSkyContainer = Color(0xFF233F53)
-val LifeOsInk = Color(0xFF0F1B24)
+val HibiSky = Color(0xFFA9DBF4)
+val HibiSkyContainer = Color(0xFF233F53)
+val HibiInk = Color(0xFF0F1B24)
 
-private val LifeOsColors = darkColorScheme(
+private val HibiColors = darkColorScheme(
     primary = Color(0xFFB8E4F7),
     onPrimary = Color(0xFF10202A),
     primaryContainer = Color(0xFF1D3B50),
@@ -20,7 +20,7 @@ private val LifeOsColors = darkColorScheme(
     onSecondaryContainer = Color(0xFFE5F4FC),
     tertiary = Color(0xFFD9EDF7),
     onTertiary = Color(0xFF15232D),
-    tertiaryContainer = LifeOsSkyContainer,
+    tertiaryContainer = HibiSkyContainer,
     onTertiaryContainer = Color(0xFFD6EFFA),
     background = Color(0xFF101318),
     onBackground = Color(0xFFEFF5F8),
@@ -39,6 +39,6 @@ private val LifeOsColors = darkColorScheme(
 )
 
 @Composable
-fun LifeOsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = LifeOsColors, content = content)
+fun HibiTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = HibiColors, content = content)
 }
