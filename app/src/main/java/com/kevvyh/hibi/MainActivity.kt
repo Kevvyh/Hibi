@@ -82,6 +82,7 @@ import com.kevvyh.hibi.ui.university.UniversityScreen
 import com.kevvyh.hibi.ui.organization.OrganizationScreen
 import com.kevvyh.hibi.ui.finance.FinanceScreen
 import com.kevvyh.hibi.ui.physical.PhysicalProgressScreen
+import com.kevvyh.hibi.ui.today.TodayDashboardScreen
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
@@ -184,119 +185,11 @@ private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewMo
                 when (destinationIndex) {
                     0 -> UniversityScreen(universityViewModel, contentPadding)
                     1 -> FinanceScreen(financeViewModel, contentPadding)
-                    2 -> TodayScreen(contentPadding, universityViewModel, organizationViewModel, financeViewModel, physicalViewModel) { selectedIndex = it }
+                    2 -> TodayDashboardScreen(contentPadding, universityViewModel, organizationViewModel, financeViewModel, physicalViewModel) { selectedIndex = it }
                     3 -> OrganizationScreen(organizationViewModel, contentPadding)
                     else -> PhysicalProgressScreen(physicalViewModel, contentPadding)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TodayScreen(
-    contentPadding: PaddingValues,
-    universityViewModel: UniversityViewModel,
-    organizationViewModel: OrganizationViewModel,
-    financeViewModel: FinanceViewModel,
-    physicalViewModel: PhysicalViewModel,
-    onOpenModule: (Int) -> Unit
-) {
-    val subjects by universityViewModel.subjects.collectAsState()
-    val components by universityViewModel.allComponents.collectAsState()
-    val tasks by organizationViewModel.tasks.collectAsState()
-    val occurrences by organizationViewModel.taskOccurrences.collectAsState()
-    val events by organizationViewModel.events.collectAsState()
-    val wallets by financeViewModel.wallets.collectAsState()
-    val movements by financeViewModel.movements.collectAsState()
-    val transfers by financeViewModel.transfers.collectAsState()
-    val goals by financeViewModel.goals.collectAsState()
-    val contributions by financeViewModel.goalContributions.collectAsState()
-    val routines by physicalViewModel.routines.collectAsState()
-    val sessions by physicalViewModel.sessions.collectAsState()
-    val today = LocalDate.now()
-    val upcomingAssessments = components.asSequence()
-        .filter { !it.isApprovalExam && it.evaluationDateEpochDay != null && it.evaluationDateEpochDay >= today.toEpochDay() && it.evaluationDateEpochDay <= today.plusDays(30).toEpochDay() }
-        .mapNotNull { component ->
-            val subject = subjects.firstOrNull { it.id == component.subjectId } ?: return@mapNotNull null
-            Triple(component, subject, LocalDate.ofEpochDay(component.evaluationDateEpochDay!!))
-        }.sortedBy { it.third }.toList()
-    val completionMap = occurrences.associate { (it.taskId to it.occurrenceDateEpochDay) to it.completed }
-    val upcomingTasks = buildList {
-        val earliest = today.minusDays(7)
-        val latest = today.plusDays(7)
-        tasks.forEach { task ->
-            var date = LocalDate.ofEpochDay(task.dueDateEpochDay)
-            if (task.repeatWeekly) while (date.isBefore(earliest)) date = date.plusWeeks(1)
-            while (!date.isAfter(latest)) {
-                if (completionMap[task.id to date.toEpochDay()] != true) add(task to date)
-                if (!task.repeatWeekly) break
-                date = date.plusWeeks(1)
-            }
-        }
-    }.sortedBy { it.second }
-    val upcomingEvents = buildList {
-        val zone = ZoneId.systemDefault()
-        events.forEach { event ->
-            var occurrence = Instant.ofEpochMilli(event.startsAtMillis).atZone(zone)
-            if (event.repeatWeekly) while (occurrence.toLocalDate().isBefore(today)) occurrence = occurrence.plusWeeks(1)
-            if (!occurrence.toLocalDate().isBefore(today) && !occurrence.toLocalDate().isAfter(today.plusDays(7))) add(event to occurrence)
-        }
-    }.sortedBy { it.second }
-    val completedMovements = movements.filter { it.state == "COMPLETED" }
-    val balance = completedMovements.sumOf { if (it.kind == "INCOME") it.amountMinor else -it.amountMinor }
-    val activeGoals = goals.filter { it.state == "ACTIVE" }
-    val savedAcrossGoals = activeGoals.sumOf { goal -> contributions.filter { it.goalId == goal.id }.sumOf { it.amountMinor } }
-    val todayRoutines = routines.filter { routine -> routine.weekdaysCsv.split(",").mapNotNull(String::toIntOrNull).contains(today.dayOfWeek.value) }
-    val completedToday = sessions.count { it.dateEpochDay == today.toEpochDay() && it.state == "COMPLETED" }
-    val clp = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-CL"))
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(start = 22.dp, top = 28.dp, end = 22.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Text(
-                text = "${LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.forLanguageTag("es-CL"))).uppercase()} · TU ESPACIO",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("Hoy, a tu ritmo.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(6.dp))
-            Text("Un resumen de lo que tienes en marcha.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            SummaryCard(
-                "Universidad",
-                if (subjects.size == 1) "1 asignatura" else if (subjects.isEmpty()) "Sin asignaturas todavía" else "${subjects.size} asignaturas",
-                upcomingAssessments.firstOrNull()?.let { "Próxima: ${it.first.name} · ${it.third.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es-CL")))}" }
-                    ?: if (subjects.isEmpty()) "Agrega tus ramos y sus condiciones." else "Sin evaluaciones próximas en los próximos 30 días.",
-                onClick = { onOpenModule(0) }
-            )
-        }
-        item {
-            SummaryCard("Organización", "${upcomingTasks.size} tareas pendientes",
-                upcomingEvents.firstOrNull()?.let { "Próximo evento: ${it.first.title} · ${it.second.format(DateTimeFormatter.ofPattern("EEE HH:mm", Locale.forLanguageTag("es-CL")))}" }
-                    ?: upcomingTasks.firstOrNull()?.let { "Próxima tarea: ${it.first.title} · ${it.second.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.forLanguageTag("es-CL")))}" }
-                    ?: "Sin tareas o eventos en los próximos 7 días.", onClick = { onOpenModule(3) })
-        }
-        item {
-            val walletLabel = if (wallets.size == 1) "cuenta" else "cuentas"
-            SummaryCard("Finanzas", clp.format(balance),
-                if (activeGoals.isEmpty()) "Saldo disponible en ${wallets.size} $walletLabel. Sin objetivos activos."
-                else "${activeGoals.size} objetivos activos · ${clp.format(savedAcrossGoals)} ahorrados.", onClick = { onOpenModule(1) })
-        }
-        item {
-            SummaryCard("Progreso físico", if (todayRoutines.isEmpty()) "Descanso" else todayRoutines.joinToString(" · ") { it.name },
-                if (todayRoutines.isEmpty()) "No tienes rutinas programadas para hoy." else if (completedToday > 0) "Llevas ${completedToday} sesión(es) completada(s) hoy." else "Tienes ${todayRoutines.size} rutina(s) programada(s) hoy.",
-                onClick = { onOpenModule(4) })
-        }
-        item {
-            val todayTaskCount = upcomingTasks.count { it.second == today }
-            Text(if (todayTaskCount == 0) "Buen espacio para avanzar a tu ritmo." else "Tienes ${todayTaskCount} tarea(s) para hoy.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
         }
     }
 }
@@ -324,27 +217,5 @@ private fun ModuleScreen(contentPadding: PaddingValues, title: String, descripti
         }
     }
 }
-
-@Composable
-private fun SummaryCard(title: String, value: String, detail: String, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
 
 
