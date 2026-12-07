@@ -21,7 +21,7 @@ class UniversityViewModel(private val repository: UniversityRepository) : ViewMo
 
     fun deleteSubject(subject: SubjectEntity) {
         viewModelScope.launch {
-            repository.observeComponents(subject.id).first().forEach { repository.deleteComponentTree(it.id) }
+            repository.observeComponents(subject.id).first().forEach { repository.deleteComponent(it) }
             repository.deleteSubject(subject)
         }
     }
@@ -32,8 +32,8 @@ class UniversityViewModel(private val repository: UniversityRepository) : ViewMo
         viewModelScope.launch { repository.saveComponent(component) }
     }
 
-    fun deleteComponent(componentId: String) {
-        viewModelScope.launch { repository.deleteComponentTree(componentId) }
+    fun deleteComponent(component: AssessmentComponent) {
+        viewModelScope.launch { repository.deleteComponent(component) }
     }
 
     class Factory(private val repository: UniversityRepository) : ViewModelProvider.Factory {

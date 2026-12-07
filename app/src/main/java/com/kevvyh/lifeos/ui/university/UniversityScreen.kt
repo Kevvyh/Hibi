@@ -16,6 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Assessment
@@ -47,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.kevvyh.lifeos.data.university.SubjectEntity
 import com.kevvyh.lifeos.data.university.UniversityViewModel
-import java.util.Locale
 import java.util.UUID
 
 private val roundingOptions = listOf(
@@ -64,39 +70,52 @@ fun UniversityScreen(viewModel: UniversityViewModel, contentPadding: PaddingValu
     var deleteCandidate by remember { mutableStateOf<SubjectEntity?>(null) }
     var selectedSubject by remember { mutableStateOf<SubjectEntity?>(null) }
 
-    selectedSubject?.let { subject ->
-        SubjectDetailScreen(subject, viewModel, contentPadding) { selectedSubject = null }
-        return
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 22.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Universidad", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
-        Text("Cada ramo conserva sus propias reglas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { editorSubject = null; showEditor = true }) {
-            Icon(Icons.Outlined.School, contentDescription = null)
-            Spacer(Modifier.padding(horizontal = 4.dp))
-            Text("Nueva asignatura")
-        }
-        if (subjects.isEmpty()) {
-            EmptyUniversityState()
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    AnimatedContent(
+        targetState = selectedSubject,
+        transitionSpec = {
+            if (targetState == null) {
+                (fadeIn(tween(220)) + slideInHorizontally(tween(250)) { -it / 18 }) togetherWith
+                    (fadeOut(tween(150)) + slideOutHorizontally(tween(210)) { it / 14 })
+            } else {
+                (fadeIn(tween(230)) + slideInHorizontally(tween(260)) { it / 14 }) togetherWith
+                    (fadeOut(tween(160)) + slideOutHorizontally(tween(210)) { -it / 18 })
+            }
+        },
+        label = "university-subject-navigation"
+    ) { visibleSubject ->
+        if (visibleSubject == null) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 22.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(subjects, key = { it.id }) { subject ->
-                    SubjectCard(
-                        subject = subject,
-                        onEdit = { editorSubject = subject; showEditor = true },
-                        onDelete = { deleteCandidate = subject },
-                        onOpen = { selectedSubject = subject }
-                    )
+                Text("Universidad", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
+                Text("Cada ramo conserva sus propias reglas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { editorSubject = null; showEditor = true }) {
+                    Icon(Icons.Outlined.School, contentDescription = null)
+                    Spacer(Modifier.padding(horizontal = 4.dp))
+                    Text("Nueva asignatura")
+                }
+                if (subjects.isEmpty()) {
+                    EmptyUniversityState()
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(subjects, key = { it.id }) { subject ->
+                            SubjectCard(
+                                subject = subject,
+                                onEdit = { editorSubject = subject; showEditor = true },
+                                onDelete = { deleteCandidate = subject },
+                                onOpen = { selectedSubject = subject }
+                            )
+                        }
+                    }
                 }
             }
+        } else {
+            SubjectDetailScreen(visibleSubject, viewModel, contentPadding) { selectedSubject = null }
         }
     }
 
@@ -147,9 +166,7 @@ private fun SubjectCard(subject: SubjectEntity, onEdit: () -> Unit, onDelete: ()
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 8.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) {
-                        Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
+                    Text(subject.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (subject.semesterLabel.isNotBlank()) {
                         Text(subject.semesterLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -159,17 +176,6 @@ private fun SubjectCard(subject: SubjectEntity, onEdit: () -> Unit, onDelete: ()
                 IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar ${subject.name}") }
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Aprobación ${formatGrade(subject.passingGrade)}  ·  Eximición ${formatGrade(subject.exemptionGrade)}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            val attendance = when {
-                subject.attendanceRequiredPercent == null -> "Sin mínimo de asistencia"
-                subject.attendanceCurrentPercent == null -> "Asistencia actual pendiente · mínimo ${formatPercent(subject.attendanceRequiredPercent)}"
-                else -> "Asistencia ${formatPercent(subject.attendanceCurrentPercent)} · mínimo ${formatPercent(subject.attendanceRequiredPercent)}"
-            }
-            Text(attendance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onOpen) { Text("Ver asignatura") }
         }
     }
 }
@@ -278,10 +284,5 @@ private fun SubjectEditorDialog(
 private fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
 
 private fun parseOptionalDecimal(text: String): Double? = if (text.isBlank()) null else parseDecimal(text)
-
-private fun formatGrade(value: Double): String = String.format(Locale.forLanguageTag("es-CL"), "%.1f", value)
-
-private fun formatPercent(value: Double): String = String.format(Locale.forLanguageTag("es-CL"), "%.1f%%", value)
-
 
 

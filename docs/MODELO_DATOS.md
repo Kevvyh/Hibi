@@ -44,9 +44,9 @@ erDiagram
 - **Semestre:** `id`, nombre, fechaInicio, fechaFin, estado.
 - **Asignatura:** `id`, `semestreId`, nombre, código opcional, docente opcional, color opcional, estado.
 - **CondicionesAsignatura:** `id`, `asignaturaId` único y obligatorio, notaAprobacion, notaEximicion, asistenciaMinima opcional, porcentajeAsistenciaActual opcional (ingresado manualmente), precisiónDecimal y reglaRedondeo configurables por asignatura.
-- **ComponenteEvaluacion:** `id`, `asignaturaId`, `parentId` opcional, tipo (directa/grupo), nombre, pesoRelativo, fecha opcional, nota actual opcional.
+- **Evaluacion:** `id`, `asignaturaId`, nombre, ponderación, nota actual opcional, tipo (normal/examen de aprobación).
 
-Los componentes forman un árbol. Un componente de tipo grupo puede contener evaluaciones y otros grupos; su peso expresa cuánto aporta al padre. Una evaluación directa es una hoja calificable y admite una nota opcional. Al corregirla se reemplaza la nota vigente; no se conserva un historial de intentos. Así se combinan notas directas con categorías como “controles”, cuyos componentes se promedian dentro del peso del grupo. Los pesos de componentes hermanos no pueden superar 100%. Una hoja pendiente no equivale a nota cero ni participa en el promedio. El promedio se pondera con las notas disponibles y normaliza por el peso evaluado. El redondeo y la precisión se leen desde la configuración de la asignatura. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
+Cada evaluación normal es directa y admite una nota opcional. Al corregirla se reemplaza la nota vigente; no se conserva un historial de intentos. Las ponderaciones de evaluaciones normales suman como máximo 100%. Una evaluación pendiente no equivale a nota cero ni participa en el promedio. El promedio previo se pondera con las notas normales disponibles y normaliza por el peso evaluado. Una asignatura puede tener un único examen de aprobación con nota y ponderación propias. La nota final combina el promedio previo por (100% − ponderación del examen) con la nota del examen por su ponderación. El redondeo y la precisión se leen desde la configuración de la asignatura. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
 
 ### Finanzas
 
@@ -102,7 +102,7 @@ Las tareas, eventos y rutinas admiten una serie semanal activa sin fecha final. 
 ## 5. Relaciones principales en texto
 
 - Un semestre contiene muchas asignaturas; cada asignatura tiene exactamente una configuración académica y puede tener muchas evaluaciones.
-- Una asignatura puede mezclar evaluaciones directas y grupos de componentes; los pesos se calculan entre hermanos y se propagan por el árbol. Las pendientes no equivalen a cero.
+- Una asignatura usa evaluaciones normales directas y puede tener un examen de aprobación. Las pendientes no equivalen a cero.
 - Un movimiento pertenece a una billetera y categoría; se permiten múltiples billeteras. Los traspasos entre ellas no alteran el total de ingresos/gastos. Un presupuesto se define por categoría, período y billetera opcional.
 - Un objetivo tiene muchos aportes; cada aporte puede vincularse a un movimiento para conservar trazabilidad sin duplicar gasto.
 - Una rutina organiza ejercicios y puede tener una serie semanal indefinida. Cambiar la programación crea una versión con nueva fecha de vigencia y conserva sesiones completadas y ocurrencias anteriores.
@@ -111,7 +111,7 @@ Las tareas, eventos y rutinas admiten una serie semanal activa sin fecha final. 
 ## 6. Decisiones cerradas y pendientes
 
 1. **Cerrado:** redondeo y precisión configurables por asignatura.
-2. **Cerrado:** modelo mixto de evaluaciones directas y grupos ponderados jerárquicamente.
+2. **Cerrado:** evaluaciones normales directas, más un examen de aprobación opcional ponderado sobre el promedio previo.
 3. **Cerrado:** el usuario puede crear tantas billeteras/cuentas como necesite; los traspasos se modelan por separado.
 4. **Cerrado:** registro diario Sí/No; un Sí abre el registro breve en el módulo que corresponda y enlaza ese registro.
 5. **Cerrado:** repetición semanal sin fecha de término hasta que el usuario la edite o desactive; se conserva el historial anterior.

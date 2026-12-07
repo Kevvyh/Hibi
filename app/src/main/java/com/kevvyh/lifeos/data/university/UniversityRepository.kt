@@ -13,13 +13,5 @@ class UniversityRepository(private val dao: UniversityDao) {
 
     suspend fun saveComponent(component: AssessmentComponent) = dao.upsertComponent(component)
 
-    suspend fun deleteComponentTree(componentId: String) {
-        val ids = mutableListOf<String>()
-        suspend fun collect(id: String) {
-            ids += id
-            dao.getChildIds(id).forEach { collect(it) }
-        }
-        collect(componentId)
-        dao.deleteComponents(ids)
-    }
+    suspend fun deleteComponent(component: AssessmentComponent) = dao.deleteComponent(component)
 }

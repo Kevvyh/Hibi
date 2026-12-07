@@ -12,7 +12,7 @@ import com.kevvyh.lifeos.data.university.UniversityDao
 
 @Database(
     entities = [SubjectEntity::class, AssessmentComponent::class],
-    version = 3,
+    version = 5,
     exportSchema = true
 )
 abstract class LifeOsDatabase : RoomDatabase() {
@@ -28,7 +28,7 @@ abstract class LifeOsDatabase : RoomDatabase() {
                     context.applicationContext,
                     LifeOsDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -47,6 +47,22 @@ abstract class LifeOsDatabase : RoomDatabase() {
                 db.execSQL("UPDATE `assessment_components` SET `grade` = (SELECT `grade_attempts`.`grade` FROM `grade_attempts` WHERE `grade_attempts`.`componentId` = `assessment_components`.`id` ORDER BY `grade_attempts`.`selectedAsCurrent` DESC, `grade_attempts`.`recordedAtMillis` DESC LIMIT 1)")
                 db.execSQL("DROP TABLE IF EXISTS `grade_attempts`")
                 db.execSQL("DROP INDEX IF EXISTS `index_grade_attempts_componentId`")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE `assessment_components_new` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `name` TEXT NOT NULL, `weightPercent` REAL NOT NULL, `grade` REAL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("WITH RECURSIVE flattened(`id`, `subjectId`, `name`, `weightPercent`, `grade`, `createdAtMillis`, `isGroup`) AS (SELECT `id`, `subjectId`, `name`, `weightPercent`, `grade`, `createdAtMillis`, `isGroup` FROM `assessment_components` WHERE `parentId` IS NULL UNION ALL SELECT child.`id`, child.`subjectId`, child.`name`, parent.`weightPercent` * child.`weightPercent` / 100.0, child.`grade`, child.`createdAtMillis`, child.`isGroup` FROM `assessment_components` child JOIN flattened parent ON child.`parentId` = parent.`id` WHERE parent.`isGroup` = 1) INSERT INTO `assessment_components_new` (`id`, `subjectId`, `name`, `weightPercent`, `grade`, `createdAtMillis`) SELECT `id`, `subjectId`, `name`, `weightPercent`, `grade`, `createdAtMillis` FROM flattened WHERE `isGroup` = 0")
+                db.execSQL("DROP TABLE `assessment_components`")
+                db.execSQL("ALTER TABLE `assessment_components_new` RENAME TO `assessment_components`")
+                db.execSQL("CREATE INDEX `index_assessment_components_subjectId` ON `assessment_components` (`subjectId`)")
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `assessment_components` ADD COLUMN `isApprovalExam` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

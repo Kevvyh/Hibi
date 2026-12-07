@@ -21,9 +21,9 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 
 - Crear y editar semestres y asignaturas.
 - Cada asignatura debe guardar obligatoriamente sus condiciones propias: nota mínima de aprobación, nota de eximición, ponderaciones de evaluaciones y, si aplica, asistencia mínima y el porcentaje actual ingresado manualmente.
-- Registrar evaluaciones directas y grupos de evaluaciones. Un grupo (por ejemplo, controles) puede reunir varias evaluaciones y ponderar como una sola parte de la asignatura; también se permiten evaluaciones directas. Cada evaluación puede guardarse sin nota. Se conserva una sola nota vigente por evaluación; al corregirla, se reemplaza el valor anterior.
+- Registrar evaluaciones directas, cada una con ponderación propia. Se puede añadir un examen de aprobación con ponderación independiente. Cada evaluación puede guardarse sin nota. Se conserva una sola nota vigente por evaluación; al corregirla, se reemplaza el valor anterior.
 - Admitir notas entre 1,0 y 7,0, con precisión decimal configurable en la entrada.
-- Configurar por asignatura la precisión decimal y la regla de redondeo. Calcular el promedio ponderado a través de evaluaciones directas y grupos, y estimar las notas necesarias para un objetivo indicado (por ejemplo, aprobación o eximición).
+- Configurar por asignatura la precisión decimal y la regla de redondeo. Calcular el promedio ponderado de evaluaciones directas, la nota final al rendir el examen de aprobación y las notas necesarias para eximirse o aprobar.
 - Mostrar evaluaciones próximas y permitir configurar recordatorios.
 
 ### Finanzas
@@ -70,7 +70,7 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 
 1. Toda asignatura necesita sus propios parámetros de aprobación/eximición y su esquema de ponderaciones.
 2. Una nota debe estar entre 1,0 y 7,0.
-3. El redondeo y la precisión de notas se configuran por asignatura. Las ponderaciones entre componentes hermanos deben sumar como máximo 100%; dentro de un grupo se distribuye el peso del grupo entre sus componentes. El cálculo indica si aún hay porcentaje sin asignar.
+3. El redondeo y la precisión de notas se configuran por asignatura. Las ponderaciones de evaluaciones directas deben sumar como máximo 100%. El examen de aprobación tiene una ponderación independiente y combina su nota con el promedio previo: promedio previo × (100% − ponderación del examen) + nota del examen × ponderación del examen.
 4. Una evaluación pendiente no equivale a cero y queda fuera del promedio hasta tener nota. El promedio ponderado se calcula con las notas disponibles y se redondea según la configuración de la asignatura.
 5. La calculadora debe indicar si el objetivo es alcanzable con el porcentaje pendiente y bajo el máximo de nota 7,0.
 6. La asistencia mínima y el porcentaje actual son opcionales por asignatura y se ingresan manualmente; no se registra asistencia clase por clase. Si no hay umbral configurado, la asistencia no interviene en el resultado de aprobación.
@@ -101,7 +101,7 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 ## 8. Decisiones cerradas y aspectos configurables
 
 - El redondeo y la precisión decimal se configuran por asignatura, para ajustarse a las condiciones de cada curso.
-- El esquema académico es mixto: una asignatura puede combinar evaluaciones directas y grupos ponderados (por ejemplo, varios controles dentro de un grupo). Una evaluación puede estar pendiente; cada evaluación conserva una única nota vigente y corregirla reemplaza la anterior.
+- El esquema académico usa evaluaciones directas y puede incluir un examen de aprobación con ponderación independiente. Una evaluación puede estar pendiente; cada evaluación conserva una única nota vigente y corregirla reemplaza la anterior. La nota final combina el promedio de evaluaciones normales con el examen según su porcentaje.
 - Cada usuario puede crear tantas billeteras o cuentas como necesite.
 - La asistencia, cuando se use, se registra como porcentaje manual por asignatura; no se marca cada clase.
 - El registro diario comienza con una respuesta Sí/No. Un Sí abre un paso breve para registrar o justificar el gasto o actividad correspondiente en su módulo; un No conserva la respuesta.

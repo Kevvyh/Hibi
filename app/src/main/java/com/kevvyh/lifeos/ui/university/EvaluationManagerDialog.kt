@@ -18,14 +18,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,12 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.kevvyh.lifeos.data.university.AssessmentComponent
 import com.kevvyh.lifeos.data.university.SubjectEntity
 import com.kevvyh.lifeos.data.university.UniversityViewModel
-import java.util.Locale
-import java.util.UUID
 import java.math.BigDecimal
 import java.math.RoundingMode
-
-private data class ComponentRow(val component: AssessmentComponent, val depth: Int)
+import java.util.Locale
+import java.util.UUID
 
 @Composable
 fun SubjectDetailScreen(
@@ -65,27 +62,24 @@ fun SubjectDetailScreen(
     var showEditor by remember { mutableStateOf(false) }
     var editorComponent by remember { mutableStateOf<AssessmentComponent?>(null) }
     var deleteTarget by remember { mutableStateOf<AssessmentComponent?>(null) }
-    val hierarchy = remember(components) {
-        val byParent = components.groupBy { it.parentId }
-        buildList {
-            fun append(parentId: String?, depth: Int) {
-                byParent[parentId].orEmpty().forEach { component ->
-                    add(ComponentRow(component, depth))
-                    if (component.isGroup) append(component.id, depth + 1)
-                }
-            }
-            append(null, 0)
-        }
-    }
-    val average = remember(components) { weightedAverage(components, null) }
+    var showCalculator by remember { mutableStateOf(false) }
+    val regularComponents = components.filterNot { it.isApprovalExam }
+    val approvalExam = components.firstOrNull { it.isApprovalExam }
+    val previousAverage = remember(components) { weightedAverage(regularComponents) }
+    val finalGrade = if (approvalExam?.grade != null && previousAverage != null) {
+        previousAverage * (100.0 - approvalExam.weightPercent) / 100.0 + approvalExam.grade * approvalExam.weightPercent / 100.0
+    } else null
 
     Column(
         modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a asignaturas") }
-            Text("Mis asignaturas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column {
+                Text("Mis asignaturas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (subject.semesterLabel.isNotBlank()) Text(subject.semesterLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Text(subject.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Card(
@@ -93,13 +87,25 @@ fun SubjectDetailScreen(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("PROMEDIO ACTUAL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(average?.let { formatGrade(it, subject) } ?: "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = average?.let { gradeColor(it, subject) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(if (finalGrade == null) "PROMEDIO PREVIO" else "NOTA FINAL CON EXAMEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    (finalGrade ?: previousAverage)?.let { formatGrade(it, subject) } ?: "—",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = (finalGrade ?: previousAverage)?.let { gradeColor(it, subject) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (finalGrade != null && approvalExam != null && previousAverage != null) {
+                    Text(
+                        "${formatGrade(previousAverage, subject)} × ${percentLabel(100.0 - approvalExam.weightPercent)}  +  ${formatGrade(approvalExam.grade!!, subject)} × ${percentLabel(approvalExam.weightPercent)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text("Aprobación ${formatGrade(subject.passingGrade, subject)}  ·  Eximición ${formatGrade(subject.exemptionGrade, subject)}", style = MaterialTheme.typography.bodyMedium)
                 val attendance = if (subject.attendanceRequiredPercent == null) "Sin mínimo de asistencia" else {
                     val current = subject.attendanceCurrentPercent?.let { " · actual ${percentLabel(it)}" } ?: " · actual pendiente"
-                    "Mínimo ${percentLabel(subject.attendanceRequiredPercent)}$current"
+                    "Asistencia mínima ${percentLabel(subject.attendanceRequiredPercent)}$current"
                 }
                 Text(attendance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -114,9 +120,13 @@ fun SubjectDetailScreen(
                 Text(" Agregar")
             }
         }
-        if (hierarchy.isEmpty()) {
+        TextButton(onClick = { showCalculator = true }) {
+            Icon(Icons.Outlined.Calculate, contentDescription = null)
+            Text("  Calcular nota para eximirse")
+        }
+        if (components.isEmpty()) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Text("Agrega una prueba o un grupo para organizar tus ponderaciones.", Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Agrega una evaluación directa y su ponderación. La nota puede quedar pendiente.", Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(
@@ -124,13 +134,12 @@ fun SubjectDetailScreen(
                 contentPadding = PaddingValues(bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(hierarchy, key = { it.component.id }) { row ->
+                items(components, key = { it.id }) { component ->
                     ComponentLine(
-                        row = row,
+                        component = component,
                         subject = subject,
-                        displayedGrade = row.component.grade ?: if (row.component.isGroup) weightedAverage(components, row.component.id) else null,
-                        onEdit = { editorComponent = row.component; showEditor = true },
-                        onDelete = { deleteTarget = row.component }
+                        onEdit = { editorComponent = component; showEditor = true },
+                        onDelete = { deleteTarget = component }
                     )
                 }
             }
@@ -140,121 +149,131 @@ fun SubjectDetailScreen(
     if (showEditor) {
         ComponentEditorDialog(
             current = editorComponent,
-            groups = components.filter { it.isGroup && it.id != editorComponent?.id },
             existing = components,
             subject = subject,
             onDismiss = { showEditor = false },
             onSave = { viewModel.saveComponent(it); showEditor = false }
         )
     }
+    if (showCalculator) {
+        ExemptionCalculatorDialog(subject, regularComponents, onDismiss = { showCalculator = false })
+    }
     deleteTarget?.let { component ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Eliminar evaluación") },
-            text = { Text("Se eliminará ${component.name} y su contenido.") },
-            confirmButton = { TextButton(onClick = { viewModel.deleteComponent(component.id); deleteTarget = null }) { Text("Eliminar") } },
+            text = { Text("Se eliminará ${component.name} y su nota actual.") },
+            confirmButton = { TextButton(onClick = { viewModel.deleteComponent(component); deleteTarget = null }) { Text("Eliminar") } },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } }
         )
     }
 }
 
 @Composable
-private fun ComponentLine(row: ComponentRow, subject: SubjectEntity, displayedGrade: Double?, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ComponentLine(component: AssessmentComponent, subject: SubjectEntity, onEdit: () -> Unit, onDelete: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(start = (row.depth * 14).dp),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 9.dp, end = 6.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 5.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 4.dp)) {
-                Text(row.component.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                Text("${if (row.component.isGroup) "Grupo" else "Ponderación"} · ${percentLabel(row.component.weightPercent)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(component.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                Text("${if (component.isApprovalExam) "Examen de aprobación" else "Ponderación"} · ${percentLabel(component.weightPercent)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(displayedGrade?.let { formatGrade(it, subject) } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = displayedGrade?.let { gradeColor(it, subject) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(component.grade?.let { formatGrade(it, subject) } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = component.grade?.let { gradeColor(it, subject) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(2.dp))
-            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Editar ${row.component.name}") }
-            IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar ${row.component.name}") }
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Editar ${component.name}") }
+            IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar ${component.name}") }
         }
     }
 }
 
 @Composable
 private fun ComponentEditorDialog(
-    current: AssessmentComponent?, groups: List<AssessmentComponent>, existing: List<AssessmentComponent>, subject: SubjectEntity,
+    current: AssessmentComponent?, existing: List<AssessmentComponent>, subject: SubjectEntity,
     onDismiss: () -> Unit, onSave: (AssessmentComponent) -> Unit
 ) {
     var name by remember(current?.id) { mutableStateOf(current?.name.orEmpty()) }
     var weight by remember(current?.id) { mutableStateOf(current?.weightPercent?.toString().orEmpty()) }
-    var isGroup by remember(current?.id) { mutableStateOf(current?.isGroup ?: false) }
-    var parentId by remember(current?.id) { mutableStateOf(current?.parentId) }
+    var isApprovalExam by remember(current?.id) { mutableStateOf(current?.isApprovalExam ?: false) }
     var grade by remember(current?.id) { mutableStateOf(current?.grade?.toString().orEmpty()) }
-    var parentMenu by remember { mutableStateOf(false) }
     val weightValue = decimal(weight)
     val gradeValue = if (grade.isBlank()) null else decimal(grade)
-    val siblingWeight = existing.filter { it.parentId == parentId && it.id != current?.id }.sumOf { it.weightPercent }
-    val valid = name.isNotBlank() && weightValue != null && weightValue in 0.0..100.0 && siblingWeight + (weightValue ?: 0.0) <= 100.0001 &&
-        (grade.isBlank() || gradeValue?.let { it in 1.0..7.0 } == true) && (parentId == null || groups.any { it.id == parentId })
+    val siblingWeight = existing.filter { !it.isApprovalExam && it.id != current?.id }.sumOf { it.weightPercent }
+    val alreadyHasExam = existing.any { it.isApprovalExam && it.id != current?.id }
+    val valid = name.isNotBlank() && weightValue != null && weightValue in 0.0..100.0 &&
+        (isApprovalExam || siblingWeight + weightValue <= 100.0001) && (isApprovalExam.not() || !alreadyHasExam) &&
+        (grade.isBlank() || gradeValue?.let { it in 1.0..7.0 } == true)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Nueva evaluación" else "Editar evaluación") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nombre o número de prueba") }, singleLine = true)
-                OutlinedTextField(weight, { weight = it }, label = { Text("Porcentaje") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { isGroup = false }) { Text(if (!isGroup) "● Directa" else "Directa") }
-                    TextButton(onClick = { isGroup = true }) { Text(if (isGroup) "● Grupo" else "Grupo") }
+                    TextButton(onClick = { isApprovalExam = false }) { Text(if (!isApprovalExam) "● Evaluación" else "Evaluación") }
+                    TextButton(enabled = !alreadyHasExam || current?.isApprovalExam == true, onClick = { isApprovalExam = true }) { Text(if (isApprovalExam) "● Examen de aprobación" else "Examen") }
                 }
-                if (groups.isNotEmpty()) {
-                    TextButton(onClick = { parentMenu = true }) { Text("Dentro de: ${groups.firstOrNull { it.id == parentId }?.name ?: "Asignatura"}") }
-                    DropdownMenu(expanded = parentMenu, onDismissRequest = { parentMenu = false }) {
-                        DropdownMenuItem(text = { Text("Asignatura") }, onClick = { parentId = null; parentMenu = false })
-                        groups.filter { current == null || !isDescendant(it.id, current.id, existing) }.forEach { group ->
-                            DropdownMenuItem(text = { Text(group.name) }, onClick = { parentId = group.id; parentMenu = false })
-                        }
-                    }
-                }
-                if (!isGroup) {
-                    OutlinedTextField(grade, { grade = it }, label = { Text("Nota (opcional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                }
-                Text("Puedes guardar la evaluación antes de tener la nota. Las ponderaciones hermanas no pueden superar el 100%.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(weight, { weight = it }, label = { Text("Porcentaje") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(grade, { grade = it }, label = { Text("Nota (opcional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Text(
+                    if (isApprovalExam) "La nota final combina el promedio previo con este examen según su ponderación." else "Puedes guardar la evaluación antes de tener la nota.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (isApprovalExam && alreadyHasExam) Text("Esta asignatura ya tiene un examen de aprobación.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (!isApprovalExam && siblingWeight + (weightValue ?: 0.0) > 100.0001) Text("Las evaluaciones no pueden superar el 100%.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(enabled = valid, onClick = {
-                val componentId = current?.id ?: UUID.randomUUID().toString()
-                onSave(AssessmentComponent(componentId, subject.id, parentId, name.trim(), weightValue!!, isGroup, if (isGroup) null else gradeValue, current?.createdAtMillis ?: System.currentTimeMillis()))
+                onSave(AssessmentComponent(current?.id ?: UUID.randomUUID().toString(), subject.id, name.trim(), weightValue!!, gradeValue, isApprovalExam, current?.createdAtMillis ?: System.currentTimeMillis()))
             }) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
 
-private fun weightedAverage(components: List<AssessmentComponent>, parentId: String?): Double? {
-    val grades = components.asSequence().filter { it.parentId == parentId }.mapNotNull { component ->
-        val grade = if (component.isGroup) weightedAverage(components, component.id) else component.grade
-        grade?.let { component.weightPercent to it }
-    }.toList()
-    val totalWeight = grades.sumOf { it.first }
-    if (totalWeight <= 0.0) return null
-    return grades.sumOf { (weight, grade) -> weight * grade } / totalWeight
+@Composable
+private fun ExemptionCalculatorDialog(subject: SubjectEntity, components: List<AssessmentComponent>, onDismiss: () -> Unit) {
+    val scored = components.filter { it.grade != null }
+    val weightedPoints = scored.sumOf { it.grade!! * it.weightPercent }
+    val remainingWeight = 100.0 - scored.sumOf { it.weightPercent }
+    val needed = if (remainingWeight > 0.0) (subject.exemptionGrade * 100.0 - weightedPoints) / remainingWeight else null
+    val average = weightedAverage(components)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nota para eximirse") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Meta: ${formatGrade(subject.exemptionGrade, subject)}. Se calcula considerando el porcentaje aún sin nota.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when {
+                    average != null && remainingWeight <= 0.0 -> Text("El 100% de las evaluaciones ya tiene nota. Tu promedio previo es ${formatGrade(average, subject)}.")
+                    needed != null && needed > 7.0 -> Text("Con el porcentaje pendiente, la eximición ya no es alcanzable.")
+                    needed != null && needed <= 1.0 -> Text("Ya alcanzaste la nota necesaria para eximirse.")
+                    needed != null -> Text("Necesitas promediar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> Text("Agrega evaluaciones para calcular la nota necesaria.")
+                }
+                if (needed != null && remainingWeight > 0.0 && needed in 1.0..7.0) {
+                    Text(formatGrade(needed, subject), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = gradeColor(needed, subject))
+                    Text("en el ${percentLabel(remainingWeight)} pendiente", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } }
+    )
 }
 
-private fun isDescendant(candidateId: String, ancestorId: String, components: List<AssessmentComponent>): Boolean {
-    val byId = components.associateBy { it.id }
-    var cursor = byId[candidateId]?.parentId
-    while (cursor != null) {
-        if (cursor == ancestorId) return true
-        cursor = byId[cursor]?.parentId
-    }
-    return false
+private fun weightedAverage(components: List<AssessmentComponent>): Double? {
+    val scored = components.filter { it.grade != null && it.weightPercent > 0.0 }
+    val totalWeight = scored.sumOf { it.weightPercent }
+    if (totalWeight <= 0.0) return null
+    return scored.sumOf { it.grade!! * it.weightPercent } / totalWeight
 }
 
 private fun decimal(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
-private fun formatGrade(value: Double, subject: SubjectEntity): String {
-    val rounded = roundedGrade(value, subject)
-    return String.format(Locale.forLanguageTag("es-CL"), "%." + subject.decimalPlaces + "f", rounded.toDouble())
-}
+private fun formatGrade(value: Double, subject: SubjectEntity): String = String.format(Locale.forLanguageTag("es-CL"), "%." + subject.decimalPlaces + "f", roundedGrade(value, subject).toDouble())
 private fun roundedGrade(value: Double, subject: SubjectEntity): BigDecimal {
     val mode = when (subject.roundingMode) {
         "HALF_EVEN" -> RoundingMode.HALF_EVEN

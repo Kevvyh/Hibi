@@ -23,9 +23,6 @@ interface UniversityDao {
     @Upsert
     suspend fun upsertComponent(component: AssessmentComponent)
 
-    @Query("DELETE FROM assessment_components WHERE id IN (:componentIds)")
-    suspend fun deleteComponents(componentIds: List<String>)
-
-    @Query("SELECT id FROM assessment_components WHERE parentId = :parentId")
-    suspend fun getChildIds(parentId: String): List<String>
+    @Delete
+    suspend fun deleteComponent(component: AssessmentComponent)
 }
