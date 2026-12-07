@@ -17,9 +17,8 @@
 ```mermaid
 erDiagram
     SEMESTRE ||--o{ ASIGNATURA : contiene
-    ASIGNATURA ||--|| CONDICIONES_ASIGNATURA : configura
     ASIGNATURA ||--o{ COMPONENTE_EVALUACION : incluye
-    COMPONENTE_EVALUACION ||--o{ COMPONENTE_EVALUACION : agrupa
+    ASIGNATURA ||--o{ ESCALA_NOTAS : configura
     BILLETERA ||--o{ MOVIMIENTO_FINANCIERO : registra
     BILLETERA ||--o{ TRASPASO : origen
     BILLETERA ||--o{ TRASPASO : destino
@@ -41,12 +40,14 @@ erDiagram
 
 ### Universidad
 
-- **Semestre:** `id`, nombre, fechaInicio, fechaFin, estado.
-- **Asignatura:** `id`, `semestreId`, nombre, código opcional, docente opcional, color opcional, estado.
-- **CondicionesAsignatura:** `id`, `asignaturaId` único y obligatorio, notaAprobacion, notaEximicion, asistenciaMinima opcional, porcentajeAsistenciaActual opcional (ingresado manualmente), precisiónDecimal y reglaRedondeo configurables por asignatura.
-- **Evaluacion:** `id`, `asignaturaId`, nombre, ponderación, nota actual opcional, tipo (normal/examen de aprobación).
+- **Semestre:** `id`, nombre, indicador de semestre actual y fecha de creación. Una persona puede crear y seleccionar varios semestres.
+- **Asignatura/curso:** `id`, `semestreId`, nombre, créditos opcionales, nota de aprobación, nota de eximición, asistencia mínima opcional, porcentaje de asistencia actual opcional ingresado manualmente, precisión decimal, regla de redondeo y fechas de creación/actualización.
+- **Evaluación directa:** `id`, `asignaturaId`, nombre, ponderación, nota vigente opcional y fecha de evaluación opcional. Editar la nota reemplaza su valor; no se guarda historial de intentos. Las evaluaciones pendientes no equivalen a cero ni participan en el promedio.
+- **Examen de aprobación:** un componente separado por asignatura, con ponderación independiente y nota opcional. La nota final es promedio previo × (100% − ponderación del examen) + nota del examen × ponderación del examen.
+- **Escala de notas:** `id`, `asignaturaId`, nombre, puntaje total, nota mínima/máxima, nota aprobatoria, exigencia porcentual, incremento y fórmula (Estándar Chile o Lineal). Cada escala pertenece a un curso y puede usarse para convertir puntajes.
+- **Calculadora rápida:** filas temporales de nota/porcentaje y opción de fijarlas en preferencias locales del dispositivo; no forman parte del promedio de una asignatura.
 
-Cada evaluación normal es directa y admite una nota opcional. Al corregirla se reemplaza la nota vigente; no se conserva un historial de intentos. Las ponderaciones de evaluaciones normales suman como máximo 100%. Una evaluación pendiente no equivale a nota cero ni participa en el promedio. El promedio previo se pondera con las notas normales disponibles y normaliza por el peso evaluado. Una asignatura puede tener un único examen de aprobación con nota y ponderación propias. La nota final combina el promedio previo por (100% − ponderación del examen) con la nota del examen por su ponderación. El redondeo y la precisión se leen desde la configuración de la asignatura. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
+El promedio del curso normaliza por el peso de las evaluaciones directas que ya tienen nota. El porcentaje evaluado se informa por separado. El promedio semestral pondera los promedios de curso por sus créditos; los cursos sin créditos usan ponderación unitaria. Las proyecciones simulan notas pendientes sin guardarlas. El redondeo y la precisión se leen desde la configuración de cada curso. La asistencia actual es un porcentaje manual; no se almacenan marcas por clase.
 
 ### Finanzas
 

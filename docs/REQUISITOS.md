@@ -19,12 +19,15 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 
 ### Universidad
 
-- Crear y editar semestres y asignaturas.
-- Cada asignatura debe guardar obligatoriamente sus condiciones propias: nota mínima de aprobación, nota de eximición, ponderaciones de evaluaciones y, si aplica, asistencia mínima y el porcentaje actual ingresado manualmente.
-- Registrar evaluaciones directas, cada una con ponderación propia. Se puede añadir un examen de aprobación con ponderación independiente. Cada evaluación puede guardarse sin nota. Se conserva una sola nota vigente por evaluación; al corregirla, se reemplaza el valor anterior.
-- Admitir notas entre 1,0 y 7,0, con precisión decimal configurable en la entrada.
-- Configurar por asignatura la precisión decimal y la regla de redondeo. Calcular el promedio ponderado de evaluaciones directas, la nota final al rendir el examen de aprobación y las notas necesarias para eximirse o aprobar.
-- Mostrar evaluaciones próximas y permitir configurar recordatorios.
+- **Vista de semestre:** cambiar de semestre o crear uno con «+»; mostrar el promedio ponderado del semestre en escala chilena 1,0–7,0, usando los créditos de cada curso cuando existan, el estado y la fecha de actualización. «Tus cursos» permite alternar entre cuadrícula y lista; cada curso muestra nombre, cantidad de evaluaciones, promedio/estado y créditos cuando estén configurados. Permite agregar cursos.
+- **Detalle del curso:** mostrar nombre, acciones para editar o eliminar, promedio actual, créditos, porcentaje evaluado y barra de avance. Sus únicas pestañas internas son «Evaluaciones», «Escenarios» y «Escalas».
+- **Condiciones por asignatura:** cada curso configura obligatoriamente su nota aprobatoria y nota de eximición; puede configurar asistencia mínima y porcentaje actual de asistencia manual. También configura precisión decimal y redondeo.
+- **Evaluaciones:** solo evaluaciones directas, cada una con nombre, nota opcional, ponderación y fecha opcional. Permitir agregar, editar y eliminar; una nota nueva reemplaza la vigente. La edición puede convertir puntaje usando una escala asociada.
+- **Examen:** componente separado de las evaluaciones directas, editable o eliminable, con ponderación y nota opcional entre 1,0 y 7,0. Se combina con el promedio previo usando promedio previo × (100% − ponderación del examen) + nota del examen × ponderación del examen.
+- **Escenarios:** simular el promedio con evaluaciones pendientes y mostrar qué nota se necesita para aprobar o eximirse, indicando cuando el objetivo no es alcanzable.
+- **Escalas de notas:** crear, asociar, editar y borrar escalas con puntaje total, nota mínima/máxima, nota aprobatoria, exigencia, incremento y fórmula. La fórmula inicial es «Estándar (Chile)»; también se ofrece una fórmula lineal. Permitir calcular/ver conversiones y consultar escalas guardadas.
+- **Calculadora rápida:** filas dinámicas de nota y ponderación, botones «Nueva nota» y «Agregar examen», resumen de promedio y ponderación total, y acciones para guardar/fijar o limpiar.
+- Las notas admiten el rango 1,0–7,0; evaluaciones pendientes no equivalen a cero ni participan del promedio. Los datos académicos se almacenan localmente.
 
 ### Finanzas
 

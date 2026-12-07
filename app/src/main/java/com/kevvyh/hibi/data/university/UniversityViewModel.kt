@@ -9,11 +9,25 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class UniversityViewModel(private val repository: UniversityRepository) : ViewModel() {
+    val semesters = repository.observeSemesters().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val currentSemester = repository.observeCurrentSemester().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val subjects = repository.observeSubjects().stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
     )
+    val allComponents = repository.observeAllComponents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun subjectsForSemester(semesterId: String) = repository.observeSubjects(semesterId)
+    fun scalesForSubject(subjectId: String) = repository.observeGradeScales(subjectId)
+
+    fun saveSemester(semester: SemesterEntity, makeCurrent: Boolean = true) {
+        viewModelScope.launch { repository.saveSemester(semester, makeCurrent) }
+    }
+
+    fun selectSemester(semesterId: String) {
+        viewModelScope.launch { repository.setCurrentSemester(semesterId) }
+    }
 
     fun saveSubject(subject: SubjectEntity) {
         viewModelScope.launch { repository.saveSubject(subject) }
@@ -34,6 +48,14 @@ class UniversityViewModel(private val repository: UniversityRepository) : ViewMo
 
     fun deleteComponent(component: AssessmentComponent) {
         viewModelScope.launch { repository.deleteComponent(component) }
+    }
+
+    fun saveGradeScale(scale: GradeScaleEntity) {
+        viewModelScope.launch { repository.saveGradeScale(scale) }
+    }
+
+    fun deleteGradeScale(scale: GradeScaleEntity) {
+        viewModelScope.launch { repository.deleteGradeScale(scale) }
     }
 
     class Factory(private val repository: UniversityRepository) : ViewModelProvider.Factory {

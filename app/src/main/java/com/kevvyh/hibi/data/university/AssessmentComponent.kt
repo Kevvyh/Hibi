@@ -12,5 +12,6 @@ data class AssessmentComponent(
     val weightPercent: Double,
     val grade: Double?,
     val isApprovalExam: Boolean,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val evaluationDateEpochDay: Long? = null
 )

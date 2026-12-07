@@ -9,14 +9,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.kevvyh.hibi.data.university.AssessmentComponent
 import com.kevvyh.hibi.data.university.SubjectEntity
 import com.kevvyh.hibi.data.university.UniversityDao
+import com.kevvyh.hibi.data.university.SemesterEntity
+import com.kevvyh.hibi.data.university.GradeScaleEntity
 import com.kevvyh.hibi.data.organization.EventEntity
 import com.kevvyh.hibi.data.organization.OrganizationDao
 import com.kevvyh.hibi.data.organization.TaskEntity
 import com.kevvyh.hibi.data.organization.TaskOccurrenceEntity
 
 @Database(
-    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class],
-    version = 6,
+    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, SemesterEntity::class, GradeScaleEntity::class],
+    version = 7,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
@@ -33,7 +35,7 @@ abstract class HibiDatabase : RoomDatabase() {
                     context.applicationContext,
                     HibiDatabase::class.java,
                     "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
             }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -79,6 +81,23 @@ abstract class HibiDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_task_occurrences_taskId` ON `task_occurrences` (`taskId`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `events` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `location` TEXT NOT NULL, `startsAtMillis` INTEGER NOT NULL, `repeatWeekly` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_events_startsAtMillis` ON `events` (`startsAtMillis`)")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `semesters` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `isCurrent` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("INSERT INTO `semesters` (`id`, `name`, `isCurrent`, `createdAtMillis`) SELECT lower(hex(randomblob(16))), CASE WHEN trim(`semesterLabel`) = '' THEN 'Semestre actual' ELSE trim(`semesterLabel`) END, 0, CAST(strftime('%s','now') AS INTEGER) * 1000 FROM `subjects` GROUP BY CASE WHEN trim(`semesterLabel`) = '' THEN 'Semestre actual' ELSE trim(`semesterLabel`) END")
+                db.execSQL("INSERT INTO `semesters` (`id`, `name`, `isCurrent`, `createdAtMillis`) SELECT lower(hex(randomblob(16))), 'Semestre actual', 1, CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE NOT EXISTS (SELECT 1 FROM `semesters`)")
+                db.execSQL("UPDATE `semesters` SET `isCurrent` = 1 WHERE `id` = (SELECT `id` FROM `semesters` ORDER BY `createdAtMillis`, `name` LIMIT 1)")
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `semesterId` TEXT")
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `credits` REAL")
+                db.execSQL("ALTER TABLE `subjects` ADD COLUMN `updatedAtMillis` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `subjects` SET `semesterId` = (SELECT `id` FROM `semesters` WHERE `name` = CASE WHEN trim(`subjects`.`semesterLabel`) = '' THEN 'Semestre actual' ELSE trim(`subjects`.`semesterLabel`) END LIMIT 1), `updatedAtMillis` = `createdAtMillis`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_subjects_semesterId` ON `subjects` (`semesterId`)")
+                db.execSQL("ALTER TABLE `assessment_components` ADD COLUMN `evaluationDateEpochDay` INTEGER")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `grade_scales` (`id` TEXT NOT NULL, `subjectId` TEXT NOT NULL, `name` TEXT NOT NULL, `totalScore` REAL NOT NULL, `minimumGrade` REAL NOT NULL, `maximumGrade` REAL NOT NULL, `passingGrade` REAL NOT NULL, `exigencyPercent` REAL NOT NULL, `increment` REAL NOT NULL, `formula` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_grade_scales_subjectId` ON `grade_scales` (`subjectId`)")
             }
         }
     }
