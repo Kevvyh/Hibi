@@ -21,6 +21,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kevvyh.hibi.data.checkin.CheckInRules
+import com.kevvyh.hibi.data.checkin.CheckInSlot
+import com.kevvyh.hibi.data.checkin.CheckInViewModel
+import com.kevvyh.hibi.data.checkin.DailyCheckInEntity
+import com.kevvyh.hibi.data.checkin.SlotStatus
 import com.kevvyh.hibi.data.finance.FinanceViewModel
 import com.kevvyh.hibi.data.organization.*
 import com.kevvyh.hibi.data.physical.PhysicalViewModel
@@ -43,11 +48,12 @@ import java.text.NumberFormat
 import java.util.UUID
 
 @Composable
-fun TodayDashboardScreen(contentPadding: PaddingValues, university: UniversityViewModel, organization: OrganizationViewModel, finance: FinanceViewModel, physical: PhysicalViewModel, onOpenModule: (Int) -> Unit) {
+fun TodayDashboardScreen(contentPadding: PaddingValues, university: UniversityViewModel, organization: OrganizationViewModel, finance: FinanceViewModel, physical: PhysicalViewModel, checkIn: CheckInViewModel, onOpenSettings: () -> Unit, onOpenCheckIn: (Long, CheckInSlot) -> Unit, onOpenModule: (Int) -> Unit) {
     val tasks by organization.tasks.collectAsState(); val occurrences by organization.taskOccurrences.collectAsState(); val events by organization.events.collectAsState(); val reminders by organization.reminders.collectAsState()
     val subjects by university.subjects.collectAsState(); val assessments by university.allComponents.collectAsState()
     val wallets by finance.wallets.collectAsState(); val movements by finance.movements.collectAsState(); val goals by finance.goals.collectAsState(); val contributions by finance.goalContributions.collectAsState()
     val routines by physical.routines.collectAsState(); val sessions by physical.sessions.collectAsState()
+    val checkIns by checkIn.checkIns.collectAsState()
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = ZonedDateTime.now() } }
     val today = now.toLocalDate(); val zone = now.zone
@@ -80,6 +86,7 @@ fun TodayDashboardScreen(contentPadding: PaddingValues, university: UniversityVi
                     Text(now.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-CL"))).replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { now = ZonedDateTime.now() }) { Icon(Icons.Outlined.CalendarMonth, "Volver a hoy", tint = MaterialTheme.colorScheme.primary) }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, "Ajustes", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         item {
@@ -102,6 +109,7 @@ fun TodayDashboardScreen(contentPadding: PaddingValues, university: UniversityVi
                 }
             }
         }
+        item { CheckInCard(now, checkIns.filter { it.dateEpochDay == today.toEpochDay() }, { slot -> onOpenCheckIn(today.toEpochDay(), slot) }) }
         item { Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text("Agenda", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold); Text("${todayTasks.size} tareas · ${todayEvents.size} eventos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             FilledTonalIconButton(onClick = { taskEdit = null; taskDialog = true }) { Icon(Icons.Outlined.Add, "Nueva tarea") }; Spacer(Modifier.width(6.dp)); FilledTonalIconButton(onClick = { eventEdit = null; eventDialog = true }) { Icon(Icons.Outlined.Event, "Nuevo evento") }
@@ -265,3 +273,32 @@ private fun clock(millis: Long, zone: ZoneId) = Instant.ofEpochMilli(millis).atZ
 private fun dayLabel(date: LocalDate) = date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es-CL"))).replaceFirstChar { it.uppercase() }
 private fun priorityName(p: Int) = when (p) { 2 -> "Prioridad alta"; 0 -> "Prioridad baja"; else -> "Prioridad media" }
 private fun greeting(hour: Int) = when (hour) { in 5..11 -> "BUENOS DÍAS"; in 12..19 -> "BUENAS TARDES"; else -> "BUENAS NOCHES" }
+
+@Composable private fun CheckInCard(now: ZonedDateTime, todays: List<DailyCheckInEntity>, onOpen: (CheckInSlot) -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(horizontal = 17.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Registro diario", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            CheckInSlot.entries.forEach { slot ->
+                val entry = todays.firstOrNull { it.slot == slot.key }
+                val status = CheckInRules.status(now, slot, entry?.answer)
+                val label = when (status) {
+                    SlotStatus.ANSWERED_YES -> if (entry?.linkedId != null) "Sí · registrado" else "Sí"
+                    SlotStatus.ANSWERED_NO -> "No"
+                    SlotStatus.DUE -> "Pendiente de responder"
+                    SlotStatus.UPCOMING -> "Aviso a las ${slot.clock}"
+                }
+                Row(Modifier.fillMaxWidth().clickable(enabled = status != SlotStatus.UPCOMING) { onOpen(slot) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (status == SlotStatus.ANSWERED_YES || status == SlotStatus.ANSWERED_NO) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, null,
+                        tint = if (status == SlotStatus.DUE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                        Text(slot.clock, fontWeight = FontWeight.SemiBold)
+                        Text(label, style = MaterialTheme.typography.bodySmall, color = if (status == SlotStatus.DUE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (status != SlotStatus.UPCOMING) Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}

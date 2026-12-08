@@ -64,10 +64,10 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 - **Local-first:** funciones centrales disponibles sin Internet y datos almacenados en el dispositivo mediante SQLite/Room.
 - **Persistencia:** los datos sobreviven al cierre y reinicio de la aplicación.
 - **Integridad:** entradas validadas y operaciones de escritura diseñadas para evitar duplicados y pérdida de datos.
-- **Privacidad:** no se enviarán datos a servicios remotos en la primera versión. El almacenamiento local no se presentará como cifrado automáticamente.
+- **Privacidad:** no se enviarán datos a servicios remotos en la primera versión. La base local está cifrada (SQLCipher) y la app lo indica en Ajustes; el bloqueo de la app es opcional y los respaldos JSON se advierten como no cifrados.
 - **Mantenibilidad:** separación entre interfaz, reglas de negocio y acceso a datos para facilitar futuras versiones, incluida una posible versión Windows.
 - **Usabilidad:** registro frecuente en pocos pasos, diseño adaptable a distintos tamaños de pantalla y tema oscuro.
-- **Respaldo:** se debe diseñar una forma de exportar y restaurar los datos antes de considerar estable la versión de uso diario.
+- **Respaldo:** implementado en Ajustes > Respaldo y datos: copia `.hibidb` protegida con contraseña (mínimo 10 caracteres) y exportación/importación JSON. Restaurar reemplaza todos los datos en una transacción y solo acepta respaldos de la misma versión de datos.
 
 ## 5. Reglas de negocio iniciales
 
@@ -109,7 +109,7 @@ La primera versión tendrá los cinco módulos siguientes. Cada módulo tendrá 
 - La asistencia, cuando se use, se registra como porcentaje manual por asignatura; no se marca cada clase.
 - El registro diario comienza con una respuesta Sí/No. Un Sí abre un paso breve para registrar o justificar el gasto o actividad correspondiente en su módulo; un No conserva la respuesta.
 - Tareas, eventos y rutinas podrán repetirse semanalmente sin fecha de término hasta que la persona cambie o desactive la repetición.
-- Falta definir el formato y la ubicación del respaldo/restauración antes de la versión estable.
+- **Cerrado:** respaldo en JSON y en copia protegida `.hibidb`; la persona elige la ubicación con el selector de archivos del sistema.
 
 
 

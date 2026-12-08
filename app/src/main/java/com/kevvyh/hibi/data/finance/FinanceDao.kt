@@ -57,4 +57,6 @@ interface FinanceDao {
     suspend fun totalContributions(goalId: String): Long
     @Query("DELETE FROM finance_categories WHERE id = :categoryId")
     suspend fun deleteCategory(categoryId: String)
+    @Query("SELECT COUNT(*) FROM wallets WHERE id = :walletId AND archived = 0")
+    suspend fun activeWalletCount(walletId: String): Int
 }

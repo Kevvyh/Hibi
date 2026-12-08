@@ -7,3 +7,9 @@ build/
 .externalNativeBuild/
 .cxx/
 *.iml
+# Firma y secretos: nunca versionar
+keystore.properties
+*.jks
+*.keystore
+*.hibidb
+hibi-backup*.json

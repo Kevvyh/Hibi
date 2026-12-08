@@ -31,10 +31,15 @@ import com.kevvyh.hibi.data.physical.PhysicalProfileEntity
 import com.kevvyh.hibi.data.physical.RoutineExerciseEntity
 import com.kevvyh.hibi.data.physical.WorkoutRoutineEntity
 import com.kevvyh.hibi.data.physical.WorkoutSessionEntity
+import com.kevvyh.hibi.data.checkin.CheckInDao
+import com.kevvyh.hibi.data.checkin.DailyCheckInEntity
+import com.kevvyh.hibi.security.DatabaseBootstrap
+import com.kevvyh.hibi.security.DatabaseKeyManager
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
-    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, ReminderEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class, PhysicalProfileEntity::class],
-    version = 14,
+    entities = [SubjectEntity::class, AssessmentComponent::class, TaskEntity::class, TaskOccurrenceEntity::class, EventEntity::class, ReminderEntity::class, SemesterEntity::class, GradeScaleEntity::class, WalletEntity::class, FinanceCategoryEntity::class, FinancialMovementEntity::class, FinancialTransferEntity::class, FinanceBudgetEntity::class, SavingsGoalEntity::class, GoalContributionEntity::class, WorkoutRoutineEntity::class, RoutineExerciseEntity::class, WorkoutSessionEntity::class, ExerciseResultEntity::class, BodyMeasurementEntity::class, PhysicalProfileEntity::class, DailyCheckInEntity::class],
+    version = 15,
     exportSchema = true
 )
 abstract class HibiDatabase : RoomDatabase() {
@@ -42,19 +47,45 @@ abstract class HibiDatabase : RoomDatabase() {
     abstract fun organizationDao(): OrganizationDao
     abstract fun financeDao(): FinanceDao
     abstract fun physicalDao(): PhysicalDao
+    abstract fun checkInDao(): CheckInDao
 
     companion object {
+        const val DB_NAME = "lifeos.db"
+
         @Volatile
         private var instance: HibiDatabase? = null
 
+        /**
+         * Abre la base cifrada con SQLCipher. Lanza [com.kevvyh.hibi.security.DatabaseUnavailableException]
+         * si la clave se perdió o la migración desde la base sin cifrar falló.
+         */
         fun getInstance(context: Context): HibiDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    HibiDatabase::class.java,
-                    "lifeos.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build().also { instance = it }
+                instance ?: build(context.applicationContext).also { instance = it }
             }
+
+        private fun build(app: Context): HibiDatabase {
+            System.loadLibrary("sqlcipher")
+            val passphrase = DatabaseKeyManager.passphrase(app, app.getDatabasePath(DB_NAME))
+            DatabaseBootstrap.prepare(app, passphrase)
+            return Room.databaseBuilder(app, HibiDatabase::class.java, DB_NAME)
+                .openHelperFactory(SupportOpenHelperFactory(passphrase.toByteArray(Charsets.US_ASCII)))
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                .build()
+        }
+
+        /** Cierra y olvida la instancia (antes de borrar archivos). */
+        fun closeInstance() = synchronized(this) {
+            instance?.close()
+            instance = null
+        }
+
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `daily_check_ins` (`id` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, `slot` TEXT NOT NULL, `answer` TEXT NOT NULL, `linkedType` TEXT NOT NULL, `linkedId` TEXT, `note` TEXT NOT NULL, `answeredAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_check_ins_dateEpochDay_slot` ON `daily_check_ins` (`dateEpochDay`, `slot`)")
+            }
+        }
 
         private val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {

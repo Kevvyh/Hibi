@@ -1,5 +1,7 @@
 package com.kevvyh.hibi.ui.physical
 
+import com.kevvyh.hibi.util.toFiniteDoubleOrNull
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -239,7 +241,7 @@ private fun SessionCard(session: WorkoutSessionEntity, results: List<ExerciseRes
 private fun ProfileEditorDialog(profile: PhysicalProfileEntity?, currentWeight: Double?, onDismiss: () -> Unit, onSave: (Double, Double) -> Unit) {
     var weightText by remember(profile?.updatedAtMillis, currentWeight) { mutableStateOf(currentWeight?.toString().orEmpty()) }
     var heightText by remember(profile?.updatedAtMillis) { mutableStateOf(profile?.heightCm?.toString().orEmpty()) }
-    fun parse(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
+    fun parse(value: String): Double? = value.trim().replace(',', '.').toFiniteDoubleOrNull()
     val weight = parse(weightText)
     val height = parse(heightText)
     val valid = weight != null && weight in 20.0..400.0 && height != null && height in 80.0..250.0
@@ -298,7 +300,7 @@ private fun ExerciseManagerDialog(routine: WorkoutRoutineEntity, existing: List<
                 IconButton(onClick = { if (newName.isNotBlank() && list.none { (drafts[it.id]?.name ?: it.name).equals(newName.trim(), true) }) { val id = UUID.randomUUID().toString(); list.add(RoutineExerciseEntity(id, routine.id, newName.trim(), list.size)); drafts[id] = ExerciseEditDraft(newName.trim(), "3", "10", ""); newName = "" } }, enabled = newName.isNotBlank()) { Icon(Icons.Outlined.Add, "Agregar ejercicio") }
             }
         } },
-        confirmButton = { TextButton(enabled = list.all { val d = drafts[it.id]; (d?.name?.isNotBlank() == true) && (d.sets.toIntOrNull() ?: 0) > 0 && (d.reps.toIntOrNull() ?: 0) > 0 && (d.kg.isBlank() || (d.kg.replace(',', '.').toDoubleOrNull() ?: -1.0) >= 0) }, onClick = { onSave(list.mapIndexed { index, item -> val d = drafts[item.id]!!; item.copy(name = d.name.trim(), position = index, targetSets = d.sets.toInt(), targetRepetitions = d.reps.toInt(), targetWeightKg = d.kg.replace(',', '.').toDoubleOrNull()) }) }) { Text("Guardar ejercicios") } },
+        confirmButton = { TextButton(enabled = list.all { val d = drafts[it.id]; (d?.name?.isNotBlank() == true) && (d.sets.toIntOrNull() ?: 0) > 0 && (d.reps.toIntOrNull() ?: 0) > 0 && (d.kg.isBlank() || (d.kg.replace(',', '.').toFiniteDoubleOrNull() ?: -1.0) >= 0) }, onClick = { onSave(list.mapIndexed { index, item -> val d = drafts[item.id]!!; item.copy(name = d.name.trim(), position = index, targetSets = d.sets.toInt(), targetRepetitions = d.reps.toInt(), targetWeightKg = d.kg.replace(',', '.').toFiniteDoubleOrNull()) }) }) { Text("Guardar ejercicios") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
@@ -310,7 +312,7 @@ private data class ResultDraft(val sets: String, val reps: String, val kg: Strin
 private fun WorkoutLogDialog(routine: WorkoutRoutineEntity, exercises: List<RoutineExerciseEntity>, onDismiss: () -> Unit, onSave: (List<ExerciseResultEntity>, String) -> Unit) {
     val drafts = remember(routine.id) { mutableStateMapOf<String, ResultDraft>().apply { exercises.forEach { put(it.id, ResultDraft("3", "10", "")) } } }
     var note by remember(routine.id) { mutableStateOf("") }
-    val valid = exercises.all { e -> val d = drafts[e.id]; (d?.sets?.toIntOrNull() ?: 0) > 0 && (d?.reps?.toIntOrNull() ?: 0) > 0 && (d?.kg.isNullOrBlank() || (d?.kg?.replace(',', '.')?.toDoubleOrNull() ?: -1.0) >= 0) }
+    val valid = exercises.all { e -> val d = drafts[e.id]; (d?.sets?.toIntOrNull() ?: 0) > 0 && (d?.reps?.toIntOrNull() ?: 0) > 0 && (d?.kg.isNullOrBlank() || (d?.kg?.replace(',', '.')?.toFiniteDoubleOrNull() ?: -1.0) >= 0) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Registrar · ${routine.name}") }, properties = DialogProperties(usePlatformDefaultWidth = false),
         text = { Column(Modifier.fillMaxWidth(0.94f).heightIn(max = 530.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             exercises.forEach { e ->
@@ -324,7 +326,7 @@ private fun WorkoutLogDialog(routine: WorkoutRoutineEntity, exercises: List<Rout
             }
             OutlinedTextField(note, { note = it }, label = { Text("Nota opcional") }, modifier = Modifier.fillMaxWidth())
         } },
-        confirmButton = { TextButton(enabled = valid, onClick = { onSave(exercises.map { e -> val d = drafts[e.id]!!; ExerciseResultEntity(UUID.randomUUID().toString(), "", e.name, d.sets.toInt(), d.reps.toInt(), d.kg.replace(',', '.').toDoubleOrNull()) }, note.trim()) }) { Text("Guardar sesión") } },
+        confirmButton = { TextButton(enabled = valid, onClick = { onSave(exercises.map { e -> val d = drafts[e.id]!!; ExerciseResultEntity(UUID.randomUUID().toString(), "", e.name, d.sets.toInt(), d.reps.toInt(), d.kg.replace(',', '.').toFiniteDoubleOrNull()) }, note.trim()) }) { Text("Guardar sesión") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
@@ -337,7 +339,7 @@ private fun MeasurementEditorDialog(onDismiss: () -> Unit, onSave: (BodyMeasurem
     var chestText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val date = try { LocalDate.parse(dateText, DateTimeFormatter.ofPattern("dd/MM/yyyy")) } catch (_: DateTimeParseException) { null }
-    fun parse(text: String) = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    fun parse(text: String) = text.trim().replace(',', '.').toFiniteDoubleOrNull()?.takeIf { it > 0 }
     val values = listOf(weightText, waistText, hipText, chestText)
     val valid = date != null && values.any { it.isNotBlank() } && values.all { it.isBlank() || parse(it) != null }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Nueva medición") }, properties = DialogProperties(usePlatformDefaultWidth = false),

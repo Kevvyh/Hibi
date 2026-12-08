@@ -1,5 +1,7 @@
 package com.kevvyh.hibi.ui.university
 
+import com.kevvyh.hibi.util.toFiniteDoubleOrNull
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -311,7 +313,7 @@ fun CourseEditorDialog(current: SubjectEntity?, semester: SemesterEntity, onDism
     )
 }
 
-private fun String.decimalOrNull(): Double? = trim().replace(',', '.').toDoubleOrNull()
+private fun String.decimalOrNull(): Double? = trim().replace(',', '.').toFiniteDoubleOrNull()
 private fun formatCredits(value: Double): String = if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.forLanguageTag("es-CL"), "%.1f", value)
 private fun academicGradeColor(value: Double) = if (value < 4.0) androidx.compose.ui.graphics.Color(0xFFFF6B6B) else androidx.compose.ui.graphics.Color(0xFF71D69A)
 private fun relativeDate(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es-CL")))

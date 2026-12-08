@@ -18,21 +18,21 @@ class OrganizationViewModel(
     val reminders = repository.reminders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun saveTask(task: TaskEntity) = viewModelScope.launch {
-        repository.saveTask(task).forEach { reminderScheduler.schedule(it, task.title) }
+        repository.saveTask(task).forEach { reminderScheduler.schedule(it, task.title, task.repeatWeekly) }
     }
     fun setOccurrence(occurrence: TaskOccurrenceEntity) = viewModelScope.launch { repository.setOccurrence(occurrence) }
     fun deleteTask(task: TaskEntity) = viewModelScope.launch { repository.archiveTask(task).forEach(reminderScheduler::cancel) }
     fun saveEvent(event: EventEntity) = viewModelScope.launch {
-        repository.saveEvent(event).forEach { reminderScheduler.schedule(it, event.title) }
+        repository.saveEvent(event).forEach { reminderScheduler.schedule(it, event.title, event.repeatWeekly) }
     }
     fun deleteEvent(event: EventEntity) = viewModelScope.launch { repository.deleteEvent(event).forEach(reminderScheduler::cancel) }
     fun saveTaskReminder(task: TaskEntity, reminder: ReminderEntity) = viewModelScope.launch {
         val saved = repository.saveTaskReminder(task, reminder)
-        reminderScheduler.schedule(saved, task.title)
+        reminderScheduler.schedule(saved, task.title, task.repeatWeekly)
     }
     fun saveEventReminder(event: EventEntity, reminder: ReminderEntity) = viewModelScope.launch {
         val saved = repository.saveEventReminder(event, reminder)
-        reminderScheduler.schedule(saved, event.title)
+        reminderScheduler.schedule(saved, event.title, event.repeatWeekly)
     }
     fun deleteReminder(reminder: ReminderEntity) = viewModelScope.launch {
         repository.deleteReminder(reminder)

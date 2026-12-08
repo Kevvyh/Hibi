@@ -1,8 +1,14 @@
 package com.kevvyh.hibi
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +62,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.kevvyh.hibi.data.HibiDatabase
+import com.kevvyh.hibi.data.backup.BackupManager
+import com.kevvyh.hibi.data.backup.DataWiper
+import com.kevvyh.hibi.data.checkin.CheckInRepository
+import com.kevvyh.hibi.data.checkin.CheckInRules
+import com.kevvyh.hibi.data.checkin.CheckInSlot
+import com.kevvyh.hibi.data.checkin.CheckInViewModel
+import com.kevvyh.hibi.data.settings.HibiSettings
+import com.kevvyh.hibi.notifications.Notifications
+import com.kevvyh.hibi.security.AppLock
+import com.kevvyh.hibi.security.Authenticator
+import com.kevvyh.hibi.security.DatabaseUnavailableException
+import com.kevvyh.hibi.ui.checkin.CheckInDialog
+import com.kevvyh.hibi.ui.security.DatabaseErrorScreen
+import com.kevvyh.hibi.ui.security.LockScreen
+import com.kevvyh.hibi.ui.settings.SettingsScreen
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
 import com.kevvyh.hibi.data.organization.OrganizationRepository
 import com.kevvyh.hibi.data.organization.OrganizationReminderScheduler
 import com.kevvyh.hibi.data.organization.OrganizationViewModel
@@ -90,15 +114,37 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.text.NumberFormat
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private lateinit var universityViewModel: UniversityViewModel
     private lateinit var organizationViewModel: OrganizationViewModel
     private lateinit var financeViewModel: FinanceViewModel
     private lateinit var physicalViewModel: PhysicalViewModel
+    private lateinit var checkInViewModel: CheckInViewModel
+    private lateinit var settings: HibiSettings
+
+    private var appLock: AppLock? = null
+    private var lockMessage by mutableStateOf<String?>(null)
+    private var checkInRequest by mutableStateOf<Pair<Long, CheckInSlot>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val database = HibiDatabase.getInstance(applicationContext)
+        settings = HibiSettings.get(applicationContext)
+
+        val database = try {
+            HibiDatabase.getInstance(applicationContext)
+        } catch (e: DatabaseUnavailableException) {
+            setContent {
+                HibiTheme {
+                    DatabaseErrorScreen(
+                        message = e.message.orEmpty(), keyLost = e.keyLost,
+                        onRetry = { recreate() },
+                        onReset = { DataWiper.resetUnrecoverable(applicationContext); recreate() }
+                    )
+                }
+            }
+            return
+        }
+
         universityViewModel = ViewModelProvider(
             this,
             UniversityViewModel.Factory(UniversityRepository(database.universityDao(), database))
@@ -115,12 +161,84 @@ class MainActivity : ComponentActivity() {
             this,
             PhysicalViewModel.Factory(PhysicalRepository(database.physicalDao(), database))
         )[PhysicalViewModel::class.java]
+        checkInViewModel = ViewModelProvider(
+            this,
+            CheckInViewModel.Factory(CheckInRepository(database))
+        )[CheckInViewModel::class.java]
+
+        val lock = AppLock(settings)
+        appLock = lock
+        val backup = BackupManager(applicationContext, database)
+        handleIntent(intent)
 
         setContent {
             HibiTheme {
-                HibiApp(universityViewModel, organizationViewModel, financeViewModel, physicalViewModel)
+                val s by settings.state.collectAsState()
+                LaunchedEffect(s.secureWindow) {
+                    if (s.secureWindow) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                if (s.lockEnabled && lock.locked) {
+                    // Mientras está bloqueada no se compone ningún módulo: ningún dato llega a la pantalla.
+                    LockScreen(
+                        available = Authenticator.isAvailable(this@MainActivity),
+                        message = lockMessage,
+                        onUnlock = ::promptUnlock,
+                        onDisableLock = { settings.setLockEnabled(false); lock.unlock() }
+                    )
+                    LaunchedEffect(Unit) { promptUnlock() }
+                } else {
+                    HibiApp(
+                        universityViewModel, organizationViewModel, financeViewModel, physicalViewModel, checkInViewModel,
+                        settings, backup,
+                        checkInRequest = checkInRequest, onCheckInRequestHandled = { checkInRequest = null },
+                        authAvailable = { Authenticator.isAvailable(this@MainActivity) },
+                        authenticate = { title, onSuccess ->
+                            Authenticator.prompt(this@MainActivity, title, "Confirma que eres tú", onSuccess) { }
+                        },
+                        beforeExternalUi = { lock.skipNextLock() }
+                    )
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        appLock?.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        appLock?.onStop()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun promptUnlock() {
+        lockMessage = null
+        Authenticator.prompt(this, "Desbloquear Hibi", "Confirma que eres tú", onSuccess = { appLock?.unlock() }, onError = { lockMessage = it })
+    }
+
+    /** Abre el registro diario desde el botón "Sí" de la notificación. Los extras vienen de fuera: se validan. */
+    private fun handleIntent(intent: Intent?) {
+        val received = intent ?: return
+        if (received.action != ACTION_CHECK_IN) return
+        val slot = CheckInRules.slotFromKey(received.getStringExtra(EXTRA_CHECKIN_SLOT)) ?: return
+        val day = received.getLongExtra(EXTRA_CHECKIN_DAY, Long.MIN_VALUE)
+        if (!CheckInRules.isPlausibleDay(day, LocalDate.now())) return
+        checkInRequest = day to slot
+        received.action = null // consumido: no se reabre al rotar la pantalla
+    }
+
+    companion object {
+        const val ACTION_CHECK_IN = "com.kevvyh.hibi.CHECK_IN"
+        const val EXTRA_CHECKIN_SLOT = "check_in_slot"
+        const val EXTRA_CHECKIN_DAY = "check_in_day"
     }
 }
 
@@ -139,10 +257,45 @@ private val destinations = listOf(
 )
 
 @Composable
-private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewModel: OrganizationViewModel, financeViewModel: FinanceViewModel, physicalViewModel: PhysicalViewModel) {
+private fun HibiApp(
+    universityViewModel: UniversityViewModel,
+    organizationViewModel: OrganizationViewModel,
+    financeViewModel: FinanceViewModel,
+    physicalViewModel: PhysicalViewModel,
+    checkInViewModel: CheckInViewModel,
+    settings: HibiSettings,
+    backup: BackupManager,
+    checkInRequest: Pair<Long, CheckInSlot>?,
+    onCheckInRequestHandled: () -> Unit,
+    authAvailable: () -> Boolean,
+    authenticate: (String, () -> Unit) -> Unit,
+    beforeExternalUi: () -> Unit
+) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(2) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var checkInTarget by remember { mutableStateOf<Pair<Long, CheckInSlot>?>(null) }
     val blurRadius = remember { Animatable(0f) }
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val settingsState by settings.state.collectAsState()
+    val checkIns by checkInViewModel.checkIns.collectAsState()
+    val wallets by financeViewModel.wallets.collectAsState()
+
+    // Se pide el permiso de notificaciones una sola vez; después se gestiona desde Ajustes.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 && !Notifications.canPost(context) && !settings.notificationPrompted()) {
+            settings.markNotificationPrompted()
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    LaunchedEffect(checkInRequest) {
+        if (checkInRequest != null) {
+            checkInTarget = checkInRequest
+            showSettings = false
+            onCheckInRequestHandled()
+        }
+    }
 
     LaunchedEffect(selectedIndex) {
         blurRadius.snapTo(4f)
@@ -152,70 +305,67 @@ private fun HibiApp(universityViewModel: UniversityViewModel, organizationViewMo
         )
     }
 
-    Scaffold(
-        containerColor = colors.background,
-        bottomBar = {
-            NavigationBar(containerColor = colors.surface) {
-                destinations.forEachIndexed { index, destination ->
-                    val selected = selectedIndex == index
-                    val today = destination.isToday
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { if (!selected) selectedIndex = index },
-                        icon = { Icon(destination.icon, contentDescription = destination.label) },
-                        label = { Text(destination.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = if (today) HibiInk else colors.onSecondaryContainer,
-                            selectedTextColor = if (today) HibiSky else colors.secondary,
-                            indicatorColor = if (today) HibiSky else colors.secondaryContainer,
-                            unselectedIconColor = if (today) HibiSky else colors.onSurfaceVariant,
-                            unselectedTextColor = if (today) HibiSky else colors.onSurfaceVariant
+    if (showSettings) {
+        SettingsScreen(settings, backup, authAvailable, authenticate, beforeExternalUi, onBack = { showSettings = false })
+    } else {
+        Scaffold(
+            containerColor = colors.background,
+            bottomBar = {
+                NavigationBar(containerColor = colors.surface) {
+                    destinations.forEachIndexed { index, destination ->
+                        val selected = selectedIndex == index
+                        val today = destination.isToday
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { if (!selected) selectedIndex = index },
+                            icon = { Icon(destination.icon, contentDescription = destination.label) },
+                            label = { Text(destination.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = if (today) HibiInk else colors.onSecondaryContainer,
+                                selectedTextColor = if (today) HibiSky else colors.secondary,
+                                indicatorColor = if (today) HibiSky else colors.secondaryContainer,
+                                unselectedIconColor = if (today) HibiSky else colors.onSurfaceVariant,
+                                unselectedTextColor = if (today) HibiSky else colors.onSurfaceVariant
+                            )
                         )
-                    )
+                    }
                 }
             }
-        }
-    ) { contentPadding ->
-        AnimatedContent(
-            targetState = selectedIndex,
-            transitionSpec = { fadeIn(tween(210)) togetherWith fadeOut(tween(160)) },
-            label = "hibi-tab-transition"
-        ) { destinationIndex ->
-            Box(Modifier.blur(blurRadius.value.dp)) {
-                when (destinationIndex) {
-                    0 -> UniversityScreen(universityViewModel, contentPadding)
-                    1 -> FinanceScreen(financeViewModel, contentPadding)
-                    2 -> TodayDashboardScreen(contentPadding, universityViewModel, organizationViewModel, financeViewModel, physicalViewModel) { selectedIndex = it }
-                    3 -> OrganizationScreen(organizationViewModel, contentPadding)
-                    else -> PhysicalProgressScreen(physicalViewModel, contentPadding)
+        ) { contentPadding ->
+            AnimatedContent(
+                targetState = selectedIndex,
+                transitionSpec = { fadeIn(tween(210)) togetherWith fadeOut(tween(160)) },
+                label = "hibi-tab-transition"
+            ) { destinationIndex ->
+                Box(Modifier.blur(blurRadius.value.dp)) {
+                    when (destinationIndex) {
+                        0 -> UniversityScreen(universityViewModel, contentPadding)
+                        1 -> FinanceScreen(financeViewModel, contentPadding)
+                        2 -> TodayDashboardScreen(
+                            contentPadding, universityViewModel, organizationViewModel, financeViewModel, physicalViewModel,
+                            checkInViewModel, { showSettings = true }, { day, slot -> checkInTarget = day to slot }
+                        ) { selectedIndex = it }
+                        3 -> OrganizationScreen(organizationViewModel, contentPadding)
+                        else -> PhysicalProgressScreen(physicalViewModel, contentPadding)
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun ModuleScreen(contentPadding: PaddingValues, title: String, description: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 22.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Medium)
-        Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Preparando este espacio", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "La estructura está lista. En las próximas entregas conectaremos este módulo con tus datos locales.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    checkInTarget?.let { target ->
+        val epochDay = target.first
+        val slot = target.second
+        CheckInDialog(
+            day = LocalDate.ofEpochDay(epochDay),
+            slot = slot,
+            existing = checkIns.firstOrNull { it.dateEpochDay == epochDay && it.slot == slot.key },
+            wallets = wallets,
+            onDismiss = { checkInTarget = null },
+            onNo = { checkInViewModel.answerNo(epochDay, slot) },
+            onNote = { checkInViewModel.answerYesNote(epochDay, slot, it) },
+            onExpense = { name, amount, walletId -> checkInViewModel.answerYesExpense(epochDay, slot, name, amount, walletId) },
+            onActivity = { checkInViewModel.answerYesActivity(epochDay, slot, it) }
+        )
     }
 }
-
-

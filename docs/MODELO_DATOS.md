@@ -85,6 +85,7 @@ Las evaluaciones conservan su fecha en su componente y las sesiones en su entida
 
 - **PeriodoDiario:** `id`, tipo (mediodía/tarde/cierre), horaPreferida. Los horarios iniciales son 12:00, 16:00 y 22:00.
 - **RegistroDiario:** `id`, fechaLocal, `periodoId`, respuesta (sí/no), detalle opcional, fechaRegistro, referencia al registro creado opcional. Solo una fila por fecha y período. Si responde Sí, el flujo breve registra el detalle en el módulo correspondiente y guarda el vínculo; si responde No, conserva esa respuesta.
+- **Implementación (v15):** tabla `daily_check_ins` (`id` = `<díaEpoch>:<período>`, único por fecha y período; `answer` YES/NO; `linkedType` MOVEMENT/TASK/NONE; `linkedId`; `note`). Un Sí con gasto crea o actualiza un movimiento realizado; con actividad, una tarea completada ese día. Cambiar de tipo no borra el registro anterior.
 - **Panel:** no requiere tabla propia. Sus tarjetas se derivan de asignaturas, movimientos, objetivos, tareas, eventos, sesiones y registros diarios.
 
 ### Calendario y series recurrentes
@@ -118,7 +119,7 @@ Las tareas, eventos y rutinas admiten una serie semanal activa sin fecha final. 
 4. **Cerrado:** registro diario Sí/No; un Sí abre el registro breve en el módulo que corresponda y enlaza ese registro.
 5. **Cerrado:** repetición semanal sin fecha de término hasta que el usuario la edite o desactive; se conserva el historial anterior.
 6. **Cerrado:** cada evaluación directa guarda una sola nota vigente, opcional. Editar la nota reemplaza la anterior; una evaluación pendiente no participa en el promedio.
-7. **Pendiente:** estrategia de archivo lógico y formato/ubicación de exportación y restauración.
+7. **Parcial:** el formato de exportación/restauración quedó cerrado (JSON versionado y copia `.hibidb`; la ubicación la elige la persona). **Pendiente:** estrategia de archivo lógico.
 8. **Cerrado:** la asistencia se ingresa como porcentaje actual manual por asignatura; no se registran clases individuales.
 
 

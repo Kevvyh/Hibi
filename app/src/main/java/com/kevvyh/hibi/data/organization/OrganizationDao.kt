@@ -53,4 +53,14 @@ interface OrganizationDao {
     suspend fun getAllTasks(): List<TaskEntity>
     @Query("SELECT * FROM events")
     suspend fun getAllEvents(): List<EventEntity>
+    @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
+    suspend fun getTask(taskId: String): TaskEntity?
+    @Query("SELECT * FROM events WHERE id = :eventId LIMIT 1")
+    suspend fun getEvent(eventId: String): EventEntity?
+    @Query("SELECT * FROM organization_reminders WHERE id = :reminderId LIMIT 1")
+    suspend fun getReminder(reminderId: String): ReminderEntity?
+    @Query("SELECT * FROM organization_reminders")
+    suspend fun getAllReminders(): List<ReminderEntity>
+    @Query("SELECT completed FROM task_occurrences WHERE taskId = :taskId AND occurrenceDateEpochDay = :day LIMIT 1")
+    suspend fun isOccurrenceCompleted(taskId: String, day: Long): Boolean?
 }

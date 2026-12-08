@@ -33,11 +33,11 @@ La barra inferior tendrá cinco destinos: **Universidad**, **Finanzas**, **Hoy**
 
 Room es la fuente local de verdad. La primera entidad persistida es Asignatura, incluidas sus reglas obligatorias y asistencia manual. La interfaz observa cambios desde ViewModels y no ejecuta consultas SQL directamente. Los cálculos académicos y financieros vivirán en lógica de dominio para poder verificarlos sin depender de Compose. Las operaciones que afectan varios registros se harán en transacciones.
 
-Las migraciones conservarán datos entre versiones. Antes de V1 se añadirá exportación/restauración; la base local por sí sola no se considera cifrada.
+Las migraciones conservan datos entre versiones (14 → 15 añade `daily_check_ins`). La base está cifrada con SQLCipher; la clave aleatoria se guarda envuelta con una clave del Android Keystore (`security/DatabaseKeyManager`). Una base sin cifrar de versiones 0.1.x se convierte en el primer arranque (`security/DatabaseBootstrap`) verificando el resultado antes de reemplazar y destruir la copia en claro. El respaldo (`data/backup`) exporta/restaura en JSON o en una copia `.hibidb` protegida con contraseña, siempre validando antes y escribiendo en una sola transacción.
 
 ## Recordatorios
 
-Los avisos usarán los mecanismos del sistema Android y se reprogramarán después de reinicios y cambios de hora. El registro diario guardará una respuesta por fecha y período; el detalle afirmativo se enlaza al registro real del módulo para evitar duplicados.
+Los avisos usan `AlarmManager` (alarmas inexactas con permiso de Doze, sin permiso de alarmas exactas) y se reprograman tras reinicio, actualización de la app y cambios de hora o zona (`OrganizationBootReceiver` → `ReminderRescheduler`). Las actividades semanales rearman su siguiente recordatorio al dispararse. El registro diario guardará una respuesta por fecha y período; el detalle afirmativo se enlaza al registro real del módulo para evitar duplicados.
 
 ## Primera entrega técnica
 

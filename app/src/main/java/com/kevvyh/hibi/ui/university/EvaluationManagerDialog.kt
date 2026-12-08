@@ -1,5 +1,7 @@
 package com.kevvyh.hibi.ui.university
 
+import com.kevvyh.hibi.util.toFiniteDoubleOrNull
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -272,7 +274,7 @@ private fun weightedAverage(components: List<AssessmentComponent>): Double? {
     return scored.sumOf { it.grade!! * it.weightPercent } / totalWeight
 }
 
-private fun decimal(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
+private fun decimal(value: String): Double? = value.trim().replace(',', '.').toFiniteDoubleOrNull()
 private fun formatGrade(value: Double, subject: SubjectEntity): String = String.format(Locale.forLanguageTag("es-CL"), "%." + subject.decimalPlaces + "f", roundedGrade(value, subject).toDouble())
 private fun roundedGrade(value: Double, subject: SubjectEntity): BigDecimal {
     val mode = when (subject.roundingMode) {

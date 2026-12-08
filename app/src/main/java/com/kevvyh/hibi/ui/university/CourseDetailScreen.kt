@@ -1,5 +1,7 @@
 package com.kevvyh.hibi.ui.university
 
+import com.kevvyh.hibi.util.toFiniteDoubleOrNull
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -336,7 +338,7 @@ private fun GradeScaleEditorDialog(subjectId: String, current: GradeScaleEntity?
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
-private fun String.numberOrNull(): Double? = trim().replace(',', '.').toDoubleOrNull()
+private fun String.numberOrNull(): Double? = trim().replace(',', '.').toFiniteDoubleOrNull()
 private fun creditsLabel(value: Double?): String = if (value == null) "Créditos sin definir" else (if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()) + " créditos"
 private fun formatPercent(value: Double): String = String.format(Locale.forLanguageTag("es-CL"), "%.1f%%", value)
 private fun dateLabel(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-CL")))

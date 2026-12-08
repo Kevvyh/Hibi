@@ -37,7 +37,9 @@ class UniversityRepository(private val dao: UniversityDao, private val database:
 
     suspend fun saveSubject(subject: SubjectEntity) = dao.upsertSubject(subject)
 
-    suspend fun deleteSubject(subject: SubjectEntity) {
+    /** Atómico: o se borra la asignatura con sus evaluaciones y escalas, o no se borra nada. */
+    suspend fun deleteSubject(subject: SubjectEntity) = database.withTransaction {
+        dao.deleteComponentsForSubject(subject.id)
         dao.deleteGradeScalesForSubject(subject.id)
         dao.deleteSubject(subject)
     }

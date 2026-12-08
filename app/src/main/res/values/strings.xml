@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Hibi</string>
+    <string name="notification_channel_reminders">Recordatorios de Organizar</string>
+    <string name="notification_channel_checkin">Registro diario</string>
+</resources>

@@ -1,5 +1,7 @@
 package com.kevvyh.hibi.ui.university
 
+import com.kevvyh.hibi.util.toFiniteDoubleOrNull
+
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -127,4 +129,4 @@ fun QuickCalculatorScreen(contentPadding: PaddingValues, onBack: () -> Unit) {
     }
 }
 
-private fun String.toNumber(): Double? = trim().replace(',', '.').toDoubleOrNull()
+private fun String.toNumber(): Double? = trim().replace(',', '.').toFiniteDoubleOrNull()

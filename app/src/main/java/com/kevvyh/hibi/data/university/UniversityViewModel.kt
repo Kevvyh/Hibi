@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,10 +37,7 @@ class UniversityViewModel(private val repository: UniversityRepository) : ViewMo
     }
 
     fun deleteSubject(subject: SubjectEntity) {
-        viewModelScope.launch {
-            repository.observeComponents(subject.id).first().forEach { repository.deleteComponent(it) }
-            repository.deleteSubject(subject)
-        }
+        viewModelScope.launch { repository.deleteSubject(subject) }
     }
 
     fun observeComponents(subjectId: String) = repository.observeComponents(subjectId)

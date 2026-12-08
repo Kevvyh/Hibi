@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sol (hibi, "los días") sobre tres líneas de horizonte. Todo dentro de la zona segura de 66dp. -->
+    <path
+        android:fillColor="#A9DBF4"
+        android:pathData="M43,40a11,11 0 1,0 22,0a11,11 0 1,0 -22,0Z" />
+    <path
+        android:fillColor="#A9DBF4"
+        android:pathData="M36,58h36v4h-36z" />
+    <path
+        android:fillColor="#7DC3E8"
+        android:pathData="M40,66h28v4h-28z" />
+    <path
+        android:fillColor="#4B5D6A"
+        android:pathData="M44,74h20v4h-20z" />
+</vector>

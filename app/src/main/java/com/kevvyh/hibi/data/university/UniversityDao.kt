@@ -62,6 +62,9 @@ interface UniversityDao {
     @Delete
     suspend fun deleteGradeScale(scale: GradeScaleEntity)
 
+    @Query("DELETE FROM assessment_components WHERE subjectId = :subjectId")
+    suspend fun deleteComponentsForSubject(subjectId: String)
+
     @Query("DELETE FROM grade_scales WHERE subjectId = :subjectId")
     suspend fun deleteGradeScalesForSubject(subjectId: String)
 }
